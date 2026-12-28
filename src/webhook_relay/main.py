@@ -9,7 +9,7 @@ from aio_pika.exceptions import AMQPError, ChannelInvalidStateError
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-QUEUE_NAME = "events"
+from webhook_relay.broker import QUEUE_NAME
 
 
 @asynccontextmanager

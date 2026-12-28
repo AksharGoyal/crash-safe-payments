@@ -1601,12 +1601,14 @@ source = { editable = "." }
 dependencies = [
     { name = "aio-pika" },
     { name = "fastapi", extra = ["standard"] },
+    { name = "httpx" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "aio-pika", specifier = ">=10.2.8" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.169.1" },
+    { name = "httpx", specifier = ">=0.29.0" },
 ]
 
 [[package]]
