@@ -1,9 +1,19 @@
 services:
+  web:
+    build: .
+    command: uv run fastapi run src/webhook_relay/main.py
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
   rabbitmq:
     hostname: rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: sigma
-      RABBITMQ_DEFAULT_PASS: skibidi
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
     image: rabbitmq:4.4.2-management-alpine
     ports:
       - "127.0.0.1:5672:5672"
