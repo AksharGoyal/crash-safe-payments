@@ -27,3 +27,10 @@ def test_deliver_returns_false_when_receiver_refuses():
         return httpx.Response(422)
 
     assert deliver_to(receiver) is False
+
+
+def test_deliver_returns_false_when_receiver_is_down():
+    def receiver(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("receiver is down")
+
+    assert deliver_to(receiver) is False
