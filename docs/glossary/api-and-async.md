@@ -13,6 +13,12 @@ How the API answers, and how one process handles several things at once.
 - **Exception chaining (`raise ... from exc`)** — keeps the original error attached to the new one, so the caller sees a simple message and the original cause isn't lost.
   **Seen in:** `raise HTTPException(...) from exc` in `main.py`.
 
+- **`else` vs `finally` in a `try`** — `else` runs only if nothing was raised. `finally` runs every time, error or not, so it is for clean-up. A `return` inside `finally` would replace the real answer, so never put one there.
+  **Seen in:** the `else` in `deliver` in `worker.py`, which reports success.
+
+- **Single responsibility** — each function has one job, so one kind of change touches one place. `deliver` only talks to the receiver; `handle` only decides what to tell RabbitMQ.
+  **Seen in:** `deliver` and `handle` in `worker.py`.
+
 ## The app's lifetime
 
 - **Lifespan** — a function FastAPI runs around the whole life of the app: what comes before `yield` runs at startup, what comes after runs at shutdown. It suits things that are slow to open and shared by every request.

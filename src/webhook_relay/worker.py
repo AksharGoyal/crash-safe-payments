@@ -11,24 +11,32 @@ from webhook_relay.broker import QUEUE_NAME
 in_flight: set[asyncio.Task] = set()
 
 
-async def handle(message: AbstractIncomingMessage) -> None:
-    task = asyncio.current_task()
-    in_flight.add(task)
-    task.add_done_callback(in_flight.discard)
+async def deliver(event_id: str, body: bytes) -> bool:
+    """Send one event to the receiver; return whether it was accepted."""
     async with httpx.AsyncClient(timeout=10) as client:
         try:
             response = await client.post(
                 os.environ["RECEIVER_URL"],
-                content=message.body,
-                headers={"webhook-id": message.message_id, "content-type": "application/json"},
+                content=body,
+                headers={"webhook-id": event_id, "content-type": "application/json"},
             )
             response.raise_for_status()
         except httpx.HTTPError as exc:
-            print("failed", message.message_id, repr(exc))
-            await message.reject(requeue=False)
+            print("failed", event_id, repr(exc))
+            return False
         else:
-            print("delivered", message.message_id, response.status_code)
-            await message.ack()
+            print("delivered", event_id, response.status_code)
+            return True
+
+
+async def handle(message: AbstractIncomingMessage) -> None:
+    task = asyncio.current_task()
+    in_flight.add(task)
+    task.add_done_callback(in_flight.discard)
+    if await deliver(message.message_id, message.body):
+        await message.ack()
+    else:
+        await message.reject(requeue=False)
 
 
 async def main() -> None:
