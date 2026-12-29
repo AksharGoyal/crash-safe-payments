@@ -30,7 +30,15 @@ class Event(BaseModel):
 app = FastAPI(lifespan=lifespan)
 
 
-@app.post("/events", status_code=202)
+@app.post(
+    "/events",
+    status_code=202,
+    responses={
+        503: {
+            "description": "Could not accept the event right now. Please try again later."
+        }
+    },
+)
 async def accept_event(event: Event) -> dict[str, uuid.UUID]:
     event_id = uuid.uuid4()
     message = aio_pika.Message(
@@ -39,7 +47,9 @@ async def accept_event(event: Event) -> dict[str, uuid.UUID]:
         delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
     )
     try:
-        await app.state.channel.default_exchange.publish(message, routing_key=QUEUE_NAME)
+        await app.state.channel.default_exchange.publish(
+            message, routing_key=QUEUE_NAME
+        )
     except (AMQPError, ChannelInvalidStateError) as exc:
         raise HTTPException(
             status_code=503,

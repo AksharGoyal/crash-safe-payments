@@ -27,6 +27,9 @@ What can go wrong on the way to the receiver, and what the service promises.
 - **Event ID** — a unique ID given to an event once, when it is accepted. It names the *event*, not the attempt, so every resend carries the same one and the receiver can say "I already have this".
   **Seen in:** `uuid.uuid4()` in `main.py`; the `webhook-id` header in `worker.py`.
 
+- **Message with no ID** — RabbitMQ doesn't require an ID, so a message published by hand may lack one. Inventing one would give each attempt a different ID and hide duplicates, and requeueing wouldn't add one, so the worker rejects it.
+  **Seen in:** the first check in `handle`.
+
 - **Idempotent receiver** — one where getting the same event twice has the same effect as getting it once, usually because it remembers the IDs it has processed. Like pressing a lift button twice: one lift comes.
   **Seen in:** what a real receiver should do with `webhook-id`. `scripts/receiver.py` only prints it.
 

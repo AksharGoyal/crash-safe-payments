@@ -13,6 +13,33 @@ How the API answers, and how one process handles several things at once.
 - **Exception chaining (`raise ... from exc`)** — keeps the original error attached to the new one, so the caller sees a simple message and the original cause isn't lost.
   **Seen in:** `raise HTTPException(...) from exc` in `main.py`.
 
+- **`else` vs `finally` in a `try`** — `else` runs only if nothing was raised. `finally` runs every time, error or not, so it is for clean-up. A `return` inside `finally` would replace the real answer, so never put one there.
+  **Seen in:** the `else` in `deliver` in `worker.py`, which reports success.
+
+- **Single responsibility** — each function has one job, so one kind of change touches one place. `deliver` only talks to the receiver; `handle` only decides what to tell RabbitMQ.
+  **Seen in:** `deliver` and `handle` in `worker.py`.
+
+- **Dependency injection** — giving a function what it needs instead of letting it create its own. `deliver` receives its HTTP client, so all deliveries can share one, and a test can pass in a fake.
+  **Seen in:** the `client` and `url` parameters of `deliver` in `worker.py`.
+
+- **Guard clause** — a check at the top of a function that deals with bad input and returns early, so the rest can assume good input.
+  **Seen in:** `if message.message_id is None:` at the top of `handle`.
+
+- **Type narrowing** — a type checker follows your `if`s. A value typed `str | None` counts as `str` once the `None` case has returned.
+  **Seen in:** `message.message_id` in `handle`, after the check for a missing ID.
+
+- **Logging vs `print`** — a log line carries a time and a level, so you can see when something happened and filter by how serious it is. `print` gives only text.
+  **Seen in:** `logger` in `worker.py`, set up by `logging.basicConfig` when the worker starts.
+
+- **Log level** — how serious a line is. `INFO` is normal activity, `WARNING` is a problem the program handled, `ERROR` means something was lost or broken and a person should look.
+  **Seen in:** `logger.warning("rejected: message has no ID")` in `handle`.
+
+- **`functools.partial`** — makes a new function with some arguments already filled in. RabbitMQ calls the handler with only a message, so the client and URL are filled in ahead of time.
+  **Seen in:** `partial(handle, client, receiver_url)` in `worker.py`.
+
+- **Fail at startup** — read required settings before doing any work, so a missing one stops the program at once with a clear error, not hours later when the first event arrives.
+  **Seen in:** `os.environ["RECEIVER_URL"]` on the first line of `main` in `worker.py`.
+
 ## The app's lifetime
 
 - **Lifespan** — a function FastAPI runs around the whole life of the app: what comes before `yield` runs at startup, what comes after runs at shutdown. It suits things that are slow to open and shared by every request.
@@ -23,6 +50,9 @@ How the API answers, and how one process handles several things at once.
 
 - **Async context manager (`async with`)** — opens something and guarantees it is closed when the block ends, even after an error. Code that needs the connection must stay inside the block.
   **Seen in:** `async with connection:` in both processes.
+
+- **Whoever opens it closes it** — a shared object should be opened and closed in one place. If a function that only borrows it also closes it, everyone else is left with a closed one.
+  **Seen in:** the HTTP client, opened and closed by `main` and only used by `deliver`.
 
 - **ASGI and Uvicorn** — ASGI is the agreed way for a Python web server to talk to a web app. Uvicorn is the server; FastAPI is the app. That is why an unhandled error in the app shows up in the log as "Exception in ASGI application".
   **Seen in:** the output of `fastapi dev`, which runs Uvicorn.
