@@ -27,6 +27,7 @@ The API and the worker are separate processes, so events are still accepted whil
 ### Known limits
 
 - Failed deliveries are not retried yet. If the receiver replies with an error, can't be reached or times out, the event is logged and dropped.
+- Messages put on the queue without an ID are rejected, because receivers couldn't spot repeats. The API always sets one.
 - All events go to one receiver, set in the configuration.
 - The API has no authentication, so it is only meant to run locally.
 - Automated tests cover only the delivery step so far, not RabbitMQ or shutdown.

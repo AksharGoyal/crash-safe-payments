@@ -22,6 +22,12 @@ How the API answers, and how one process handles several things at once.
 - **Dependency injection** — giving a function what it needs instead of letting it create its own. `deliver` receives its HTTP client, so all deliveries can share one, and a test can pass in a fake.
   **Seen in:** the `client` and `url` parameters of `deliver` in `worker.py`.
 
+- **Guard clause** — a check at the top of a function that deals with bad input and returns early, so the rest can assume good input.
+  **Seen in:** `if message.message_id is None:` at the top of `handle`.
+
+- **Type narrowing** — a type checker follows your `if`s. A value typed `str | None` counts as `str` once the `None` case has returned.
+  **Seen in:** `message.message_id` in `handle`, after the check for a missing ID.
+
 - **`functools.partial`** — makes a new function with some arguments already filled in. RabbitMQ calls the handler with only a message, so the client and URL are filled in ahead of time.
   **Seen in:** `partial(handle, client, receiver_url)` in `worker.py`.
 

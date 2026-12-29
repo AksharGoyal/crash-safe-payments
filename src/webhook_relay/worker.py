@@ -12,7 +12,9 @@ from webhook_relay.broker import QUEUE_NAME
 in_flight: set[asyncio.Task] = set()
 
 
-async def deliver(client: httpx.AsyncClient, url: str, event_id: str, body: bytes) -> bool:
+async def deliver(
+    client: httpx.AsyncClient, url: str, event_id: str, body: bytes
+) -> bool:
     """Send one event to the receiver; return whether it was accepted."""
     try:
         response = await client.post(
@@ -29,10 +31,16 @@ async def deliver(client: httpx.AsyncClient, url: str, event_id: str, body: byte
         return True
 
 
-async def handle(client: httpx.AsyncClient, url: str, message: AbstractIncomingMessage) -> None:
+async def handle(
+    client: httpx.AsyncClient, url: str, message: AbstractIncomingMessage
+) -> None:
     task = asyncio.current_task()
     in_flight.add(task)
     task.add_done_callback(in_flight.discard)
+    if message.message_id is None:
+        print("rejected: message has no ID")
+        await message.reject(requeue=False)
+        return
     if await deliver(client, url, message.message_id, message.body):
         await message.ack()
     else:
