@@ -19,6 +19,15 @@ How the API answers, and how one process handles several things at once.
 - **Single responsibility** — each function has one job, so one kind of change touches one place. `deliver` only talks to the receiver; `handle` only decides what to tell RabbitMQ.
   **Seen in:** `deliver` and `handle` in `worker.py`.
 
+- **Dependency injection** — giving a function what it needs instead of letting it create its own. `deliver` receives its HTTP client, so all deliveries can share one, and a test can pass in a fake.
+  **Seen in:** the `client` and `url` parameters of `deliver` in `worker.py`.
+
+- **`functools.partial`** — makes a new function with some arguments already filled in. RabbitMQ calls the handler with only a message, so the client and URL are filled in ahead of time.
+  **Seen in:** `partial(handle, client, receiver_url)` in `worker.py`.
+
+- **Fail at startup** — read required settings before doing any work, so a missing one stops the program at once with a clear error, not hours later when the first event arrives.
+  **Seen in:** `os.environ["RECEIVER_URL"]` on the first line of `main` in `worker.py`.
+
 ## The app's lifetime
 
 - **Lifespan** — a function FastAPI runs around the whole life of the app: what comes before `yield` runs at startup, what comes after runs at shutdown. It suits things that are slow to open and shared by every request.
@@ -29,6 +38,9 @@ How the API answers, and how one process handles several things at once.
 
 - **Async context manager (`async with`)** — opens something and guarantees it is closed when the block ends, even after an error. Code that needs the connection must stay inside the block.
   **Seen in:** `async with connection:` in both processes.
+
+- **Whoever opens it closes it** — a shared object should be opened and closed in one place. If a function that only borrows it also closes it, everyone else is left with a closed one.
+  **Seen in:** the HTTP client, opened and closed by `main` and only used by `deliver`.
 
 - **ASGI and Uvicorn** — ASGI is the agreed way for a Python web server to talk to a web app. Uvicorn is the server; FastAPI is the app. That is why an unhandled error in the app shows up in the log as "Exception in ASGI application".
   **Seen in:** the output of `fastapi dev`, which runs Uvicorn.
