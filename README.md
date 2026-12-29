@@ -104,7 +104,7 @@ Send several events at once, then press Ctrl+C in the worker's terminal before t
 for i in {1..7}; do curl -s -X POST http://127.0.0.1:8000/events -H "content-type: application/json" -d "{\"type\": \"order.paid\", \"data\": {\"order\": $i}}"; echo; done
 ```
 
-The worker prints `stopping`, finishes the 5 events it holds, and exits. The other 2 wait in the queue until a worker starts again, and no event arrives twice.
+The worker logs `Stopping...`, finishes the 5 events it holds, and exits. The other 2 wait in the queue until a worker starts again, and no event arrives twice.
 
 ## Tests
 

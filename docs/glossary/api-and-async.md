@@ -28,6 +28,12 @@ How the API answers, and how one process handles several things at once.
 - **Type narrowing** — a type checker follows your `if`s. A value typed `str | None` counts as `str` once the `None` case has returned.
   **Seen in:** `message.message_id` in `handle`, after the check for a missing ID.
 
+- **Logging vs `print`** — a log line carries a time and a level, so you can see when something happened and filter by how serious it is. `print` gives only text.
+  **Seen in:** `logger` in `worker.py`, set up by `logging.basicConfig` when the worker starts.
+
+- **Log level** — how serious a line is. `INFO` is normal activity, `WARNING` is a problem the program handled, `ERROR` means something was lost or broken and a person should look.
+  **Seen in:** `logger.warning("rejected: message has no ID")` in `handle`.
+
 - **`functools.partial`** — makes a new function with some arguments already filled in. RabbitMQ calls the handler with only a message, so the client and URL are filled in ahead of time.
   **Seen in:** `partial(handle, client, receiver_url)` in `worker.py`.
 

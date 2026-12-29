@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import signal
 from functools import partial
@@ -9,6 +10,7 @@ from aio_pika.abc import AbstractIncomingMessage
 
 from webhook_relay.broker import QUEUE_NAME
 
+logger = logging.getLogger(__name__)
 in_flight: set[asyncio.Task] = set()
 
 
@@ -24,10 +26,10 @@ async def deliver(
         )
         response.raise_for_status()
     except httpx.HTTPError as exc:
-        print("failed", event_id, repr(exc))
+        logger.error("failed %s %s", event_id, repr(exc))
         return False
     else:
-        print("delivered", event_id, response.status_code)
+        logger.info("delivered %s %s", event_id, response.status_code)
         return True
 
 
@@ -39,7 +41,7 @@ async def handle(
     in_flight.add(task)
     task.add_done_callback(in_flight.discard)
     if message.message_id is None:
-        print("rejected: message has no ID")
+        logger.warning("rejected: message has no ID")
         await message.reject(requeue=False)
         return
     if await deliver(client, url, message.message_id, message.body):
@@ -63,11 +65,14 @@ async def main() -> None:
 
         tag = await queue.consume(partial(handle, client, receiver_url))
         await stop.wait()
-        print("stopping")
+        logger.info("Stopping...")
         await queue.cancel(tag)
         if in_flight:
             await asyncio.wait(in_flight, timeout=15)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
     asyncio.run(main())
