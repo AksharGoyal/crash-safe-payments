@@ -35,6 +35,7 @@ async def handle(
     client: httpx.AsyncClient, url: str, message: AbstractIncomingMessage
 ) -> None:
     task = asyncio.current_task()
+    assert task is not None
     in_flight.add(task)
     task.add_done_callback(in_flight.discard)
     if message.message_id is None:
