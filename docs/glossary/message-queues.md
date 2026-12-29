@@ -1,0 +1,45 @@
+# Message queues
+
+How an event waits in RabbitMQ and reaches the worker.
+
+## The basics
+
+- **Webhook** — an HTTP request one system sends to another to say "this happened", such as "order 42 was paid". The receiver doesn't have to keep asking.
+  **Seen in:** the `POST` in `src/webhook_relay/worker.py`; `scripts/receiver.py` plays the other side.
+
+- **Message broker** — a program that holds messages between the part that creates them and the part that processes them, like a post office. The API can answer at once even when the receiver is slow or the worker is stopped. RabbitMQ is the broker here.
+  **Seen in:** the `rabbitmq` service in `compose.yml`.
+
+- **Producer and consumer** — the producer puts messages in the queue; the consumer takes them out. They are separate processes, so either can stop without the other.
+  **Seen in:** `main.py` (producer) and `worker.py` (consumer).
+
+- **Connection vs channel** — a connection is the network link to the broker, and is slow to open. A channel is a lightweight lane inside it where the work happens. Open one connection, keep it, and use channels on top.
+  **Seen in:** `connect_robust(...)` followed by `connection.channel()` in both processes.
+
+- **Default exchange and routing key** — in RabbitMQ you publish to an *exchange*, which decides which queue gets the message. The default exchange sends it to the queue whose name equals the routing key.
+  **Seen in:** `default_exchange.publish(message, routing_key=QUEUE_NAME)` in `main.py`.
+
+## Taking messages
+
+- **Polling vs push** — with polling, the consumer keeps asking "anything for me?" and usually sleeps between questions, so messages wait during the sleep. With push, the broker sends each message as soon as the consumer has room.
+  **Seen in:** `queue.consume(handle)` in `worker.py`, which is push.
+
+- **Acknowledgement (ack)** — the consumer telling the broker "done, you can delete this". Send it **after** the work. An ack sent first would lose the message if the worker crashed before delivering it.
+  **Seen in:** `message.ack()`, after the receiver's reply has been checked.
+
+- **Ready vs Unacked** — a *Ready* message is waiting in the queue. An *Unacked* one has been handed to a consumer that hasn't finished with it. If that consumer disconnects, its Unacked messages go back to Ready.
+  **Seen in:** the queue's page at `http://localhost:15672`.
+
+- **Prefetch** — the most unacked messages one consumer may hold. It works as a sliding window: each ack frees a place, and the next message arrives. Too low leaves the worker waiting; too high lets one worker hoard messages others could take.
+  **Seen in:** `set_qos(prefetch_count=5)`. With 7 events sent at once, 5 are delivered together and 2 wait in Ready.
+
+## Surviving a broker restart
+
+- **Publisher confirm** — the broker's reply to the producer: "I have it". An ack covers broker to consumer; a confirm covers producer to broker. The API waits for it before answering `202`, so it never claims an event it doesn't have.
+  **Seen in:** `await ...publish(...)` in `main.py`; confirms are on by default in aio-pika.
+
+- **Durable queue vs persistent message** — two separate settings, and you need both. A *durable* queue still exists after the broker restarts. A *persistent* message is written to disk, so it is still in the queue.
+  **Seen in:** `durable=True` in both processes; `DeliveryMode.PERSISTENT` in `main.py`.
+
+- **Automatic reconnect** — a robust connection keeps trying to come back after the broker disappears. It covers a connection that was lost, not the first one: if RabbitMQ is down when a process starts, that process stops with an error.
+  **Seen in:** `aio_pika.connect_robust`.

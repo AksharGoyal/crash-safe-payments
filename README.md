@@ -1,1 +1,114 @@
 # webhook-relay
+
+A small service that accepts events over HTTP and delivers them to another system's URL, using RabbitMQ to hold them in between. It is a learning project that grows one feature at a time, covering message queues, reliable delivery and failure handling.
+
+## How it works
+
+```mermaid
+flowchart LR
+    client[Client] -->|POST /events| api[API]
+    api -->|publish, wait for confirm| queue[(RabbitMQ)]
+    queue -->|push, up to 5 at once| worker[Worker]
+    worker -->|POST with webhook-id| receiver[Receiver]
+```
+
+1. The API gives the event an ID, publishes it to a durable queue, and answers `202` once RabbitMQ confirms it has the event.
+2. RabbitMQ pushes events to the worker, which holds at most 5 unfinished ones at a time.
+3. The worker sends each event to the receiver. On a `2xx` reply it tells RabbitMQ the event is done.
+
+The API and the worker are separate processes, so events are still accepted while the worker is stopped.
+
+## What it promises
+
+- **Accepted events survive a worker crash.** If a worker stops before finishing an event, RabbitMQ hands the event to the next worker.
+- **The same event can arrive more than once**, always with the same `webhook-id` header. Receivers should use that ID to skip repeats.
+- **A normal stop finishes held deliveries.** On `SIGTERM` or Ctrl+C, the worker takes no new events and waits up to 15 seconds for the ones it holds. Any still unfinished go back to the queue.
+
+### Known limits
+
+- Failed deliveries are not retried yet. If the receiver replies with an error, can't be reached or times out, the event is logged and dropped.
+- All events go to one receiver, set in the configuration.
+- The API has no authentication, so it is only meant to run locally.
+- There are no automated tests yet.
+
+## Quickstart
+
+Requires [uv](https://docs.astral.sh/uv/), Python 3.13 or newer, and Docker. The worker needs macOS or Linux.
+
+Create your settings file, then fill it in (see [Settings](#settings)):
+
+```bash
+cp .env.example .env
+```
+
+Start RabbitMQ:
+
+```bash
+docker compose up -d --wait
+```
+
+Then start each of these in its own terminal. The first is a stand-in receiver that prints what it gets and takes 5 seconds to reply:
+
+```bash
+uv run fastapi dev scripts/receiver.py --port 9000
+```
+
+```bash
+uv run --env-file .env fastapi dev src/webhook_relay/main.py
+```
+
+```bash
+uv run --env-file .env python -m webhook_relay.worker
+```
+
+Send an event:
+
+```bash
+curl -X POST http://127.0.0.1:8000/events \
+  -H "content-type: application/json" \
+  -d '{"type": "order.paid", "data": {"order": 42}}'
+```
+
+```json
+{"id": "372478e9-7b96-4c3f-8b76-7215c4aaf361"}
+```
+
+The receiver prints the event with the same ID (yours will differ). To watch the queue, open `http://localhost:15672` and sign in with your RabbitMQ username and password.
+
+## API
+
+`POST /events` takes a JSON object with a `type` (text) and `data` (an object). Interactive docs are at `http://127.0.0.1:8000/docs`.
+
+| Status | Meaning |
+|---|---|
+| `202` | RabbitMQ has the event. The reply holds its `id`. |
+| `422` | The event is malformed, such as a missing `data`. |
+| `503` | RabbitMQ can't take the event right now. Try again later. |
+
+## Settings
+
+| Name | What it is |
+|---|---|
+| `RABBITMQ_USER`, `RABBITMQ_PASS` | The login RabbitMQ creates on its first start |
+| `RABBITMQ_URL` | `amqp://USER:PASS@localhost:5672/`, with the same login |
+| `RECEIVER_URL` | Where events are delivered, such as `http://localhost:9000/webhook` |
+
+RabbitMQ creates the login only when its volume is empty. To change it later, recreate the volume with `docker compose down -v`, which also deletes any waiting events.
+
+## Try a graceful shutdown
+
+Send several events at once, then press Ctrl+C in the worker's terminal before the first `delivered` line:
+
+```bash
+for i in {1..7}; do curl -s -X POST http://127.0.0.1:8000/events -H "content-type: application/json" -d "{\"type\": \"order.paid\", \"data\": {\"order\": $i}}"; echo; done
+```
+
+The worker prints `stopping`, finishes the 5 events it holds, and exits. The other 2 wait in the queue until a worker starts again, and no event arrives twice.
+
+## Glossary
+
+New to any of the terms above? See [docs/glossary](docs/glossary/README.md).
+
+## License
+
+See [LICENSE](LICENSE).

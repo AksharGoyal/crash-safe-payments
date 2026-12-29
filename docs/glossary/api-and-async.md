@@ -1,0 +1,45 @@
+# API and async Python
+
+How the API answers, and how one process handles several things at once.
+
+## Status codes
+
+- **`202 Accepted`** — "I have your request and will work on it later". `200` would suggest the event was already delivered.
+  **Seen in:** `status_code=202` on `POST /events`.
+
+- **`422` vs `503`** — `422` means the request itself is wrong, so sending it again won't help. `503` means the service can't take it right now, so trying later may work.
+  **Seen in:** an event without `data` gets `422`; any event while RabbitMQ is down gets `503`.
+
+- **Exception chaining (`raise ... from exc`)** — keeps the original error attached to the new one, so the caller sees a simple message and the original cause isn't lost.
+  **Seen in:** `raise HTTPException(...) from exc` in `main.py`.
+
+## The app's lifetime
+
+- **Lifespan** — a function FastAPI runs around the whole life of the app: what comes before `yield` runs at startup, what comes after runs at shutdown. It suits things that are slow to open and shared by every request.
+  **Seen in:** `lifespan` in `main.py`, which opens the RabbitMQ connection.
+
+- **`app.state`** — a place to keep objects that every request needs, instead of a global variable.
+  **Seen in:** `app.state.channel`, set at startup and used by `accept_event`.
+
+- **Async context manager (`async with`)** — opens something and guarantees it is closed when the block ends, even after an error. Code that needs the connection must stay inside the block.
+  **Seen in:** `async with connection:` in both processes.
+
+- **ASGI and Uvicorn** — ASGI is the agreed way for a Python web server to talk to a web app. Uvicorn is the server; FastAPI is the app. That is why an unhandled error in the app shows up in the log as "Exception in ASGI application".
+  **Seen in:** the output of `fastapi dev`, which runs Uvicorn.
+
+## Doing several things at once
+
+- **Event loop** — runs many jobs in one thread by switching whenever a job is waiting, like a waiter serving other tables while the kitchen cooks. It suits deliveries, which are mostly waiting for a reply.
+  **Seen in:** `asyncio.run(main())` in `worker.py`.
+
+- **Task** — a job the event loop runs alongside others. Each message gets its own, so 5 deliveries that take 5 seconds each finish in about 5 seconds, not 25.
+  **Seen in:** `asyncio.current_task()` at the start of `handle`.
+
+- **`asyncio.Event`** — a flag that starts off. Code can wait for it, and something else switches it on.
+  **Seen in:** `stop = asyncio.Event()` in `worker.py`, switched on by a signal.
+
+- **Passing a function vs calling it** — `stop.set` hands over the function so it can be called later. `stop.set()` calls it now.
+  **Seen in:** `add_signal_handler(sig, stop.set)` and `add_done_callback(in_flight.discard)`.
+
+- **`discard` vs `remove`** — both take an item out of a set. `remove` raises an error if it isn't there; `discard` doesn't mind.
+  **Seen in:** `in_flight.discard` in `worker.py`.
