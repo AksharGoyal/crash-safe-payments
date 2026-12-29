@@ -10,4 +10,5 @@ Read in this order if you are new; each page builds on the ones before it.
 - [Reliable delivery](reliable-delivery.md) — what can go wrong and what the service promises: failures, duplicates and event IDs.
 - [Stopping safely](shutdown.md) — signals, graceful shutdown and deadlines.
 - [API and async Python](api-and-async.md) — status codes, startup and shutdown of the app, tasks and the event loop.
+- [Testing](testing.md) — tests, assertions and pretend receivers.
 - [Local setup](local-setup.md) — Docker Compose, ports, volumes and environment variables.

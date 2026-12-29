@@ -29,7 +29,7 @@ The API and the worker are separate processes, so events are still accepted whil
 - Failed deliveries are not retried yet. If the receiver replies with an error, can't be reached or times out, the event is logged and dropped.
 - All events go to one receiver, set in the configuration.
 - The API has no authentication, so it is only meant to run locally.
-- There are no automated tests yet.
+- Automated tests cover only the delivery step so far, not RabbitMQ or shutdown.
 
 ## Quickstart
 
@@ -104,6 +104,14 @@ for i in {1..7}; do curl -s -X POST http://127.0.0.1:8000/events -H "content-typ
 ```
 
 The worker prints `stopping`, finishes the 5 events it holds, and exits. The other 2 wait in the queue until a worker starts again, and no event arrives twice.
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+The tests use a pretend receiver, so they need neither RabbitMQ nor a network connection.
 
 ## Glossary
 
