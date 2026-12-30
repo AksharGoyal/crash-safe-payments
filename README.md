@@ -122,6 +122,18 @@ A polling worker asks for an event, and sleeps for a second when there is none. 
 
 These are from one run on one computer, with RabbitMQ on the same machine. With 200 events, p99 depends on the slowest two or three, so it changes between runs. To measure it yourself, start RabbitMQ and run the script with the same `uv run` options as the worker in the [Quickstart](#quickstart).
 
+## What the prefetch limit does
+
+The prefetch limit is how many unfinished events a worker may hold at once. `scripts/compare_prefetch.py` times one worker on 200 events, with a 100 ms pause standing in for the receiver's reply:
+
+| Prefetch | Time | Events per second |
+| --- | --- | --- |
+| 1 | 21.1 s | 9 |
+| 5 | 4.3 s | 47 |
+| 20 | 1.1 s | 185 |
+
+The worker uses 5. A higher limit is faster only while the receiver can handle that many requests at once, and it means more events are sent again if a worker crashes. These numbers are also from one run on one computer.
+
 ## Tests
 
 ```bash
