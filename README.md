@@ -1,5 +1,7 @@
 # webhook-relay
 
+[![Checks](https://github.com/AksharGoyal/webhook-relay/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/AksharGoyal/webhook-relay/actions/workflows/checks.yml)
+
 A small service that accepts events over HTTP and delivers them to another system's URL, using RabbitMQ to hold them in between. It is a learning project that grows one feature at a time, covering message queues, reliable delivery and failure handling.
 
 ## How it works

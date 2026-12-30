@@ -9,6 +9,7 @@ import httpx
 from aio_pika.abc import AbstractIncomingMessage
 
 from webhook_relay.broker import declare_queues
+from webhook_relay.outcome import Outcome, classify
 
 logger = logging.getLogger(__name__)
 in_flight: set[asyncio.Task] = set()
@@ -16,10 +17,10 @@ in_flight: set[asyncio.Task] = set()
 
 async def deliver(
     client: httpx.AsyncClient, url: str, event_id: str, body: bytes
-) -> bool:
-    """Return True if and only if the receiver accepts the event.
+) -> Outcome:
+    """Return what to do with an event after trying to deliver it.
 
-    An error reply, a timeout or a failed connection all count as not accepted.
+    A timeout or a failed connection means RETRY, since there is no reply.
 
     Preconditions:
         - client is open
@@ -31,13 +32,15 @@ async def deliver(
             content=body,
             headers={"webhook-id": event_id, "content-type": "application/json"},
         )
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        logger.error("failed %s %s", event_id, repr(exc))
-        return False
-    else:
+    except httpx.RequestError as exc:
+        logger.warning("failed %s %r", event_id, exc)
+        return Outcome.RETRY
+    outcome = classify(response.status_code)
+    if outcome is Outcome.DELIVERED:
         logger.info("delivered %s %s", event_id, response.status_code)
-        return True
+    else:
+        logger.warning("refused %s %s", event_id, response.status_code)
+    return outcome
 
 
 async def handle(
@@ -59,7 +62,8 @@ async def handle(
         logger.warning("rejected: message has no ID")
         await message.reject(requeue=False)
         return
-    if await deliver(client, url, message.message_id, message.body):
+    outcome = await deliver(client, url, message.message_id, message.body)
+    if outcome is Outcome.DELIVERED:
         await message.ack()
     else:
         await message.reject(requeue=False)

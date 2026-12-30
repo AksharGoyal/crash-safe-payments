@@ -43,3 +43,6 @@ How this project checks its own code.
 
 - **`uv sync --locked`** — installs exactly the versions in `uv.lock`, and fails if that file is out of date instead of quietly changing it.
   **Seen in:** the install step in `checks.yml`.
+
+- **Two tests with one name** — Python keeps only the last function with a given name, so the earlier test never runs and nothing fails. Ruff reports it as `F811`.
+  **Seen in:** two copies of `test_deliver_returns_false_when_receiver_is_down` in an early version of `tests/test_deliver.py`.

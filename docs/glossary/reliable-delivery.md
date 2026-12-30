@@ -36,6 +36,8 @@ What can go wrong on the way to the receiver, and what the service promises.
 - **Redelivered flag** — set by the broker on a message it has handed out before. A hint that the work may already be done, not proof.
   **Seen in:** the "Redelivered" field under "Get messages" on the queue's page.
 
+- **Uncaught error in a handler** — if `handle` raises, the event is neither acked nor rejected. It keeps its prefetch place until the worker restarts, and five of them stop the worker taking anything new.
+
 ## Retries (planned)
 
 The service doesn't retry yet. These are the ideas behind the next feature.
@@ -58,5 +60,7 @@ The service doesn't retry yet. These are the ideas behind the next feature.
 
 - **Dead-lettering** — RabbitMQ moving a message to another queue when it expires or is rejected. Despite the name, it isn't only for failures: the wait queues use it to send events back for another try.
   **Seen in:** the `x-dead-letter-...` settings in `declare_queues`.
+
+- **Attempt count** — how many times an event has been tried, carried in a message header. The worker can't remember it, because it may restart or a different worker may handle the next try.
 
 - **Dead-letter queue** — where an event goes when retrying won't help, such as after a `422` or the last attempt. A person can inspect it there and send it again.
