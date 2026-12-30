@@ -14,6 +14,11 @@ from webhook_relay.broker import QUEUE_NAME
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    """Keep one RabbitMQ channel open for as long as the API runs.
+
+    Preconditions:
+        - RABBITMQ_URL is set in the environment
+    """
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     async with connection:
         channel = await connection.channel()
@@ -40,6 +45,11 @@ app = FastAPI(lifespan=lifespan)
     },
 )
 async def accept_event(event: Event) -> dict[str, uuid.UUID]:
+    """Accept an event for delivery and return its ID.
+
+    A 202 means the event is safely queued, not that it has been delivered.
+    The receiver gets the same ID in the `webhook-id` header.
+    """
     event_id = uuid.uuid4()
     message = aio_pika.Message(
         body=event.model_dump_json().encode(),

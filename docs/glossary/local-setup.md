@@ -34,3 +34,9 @@ Running RabbitMQ and the service on your own machine.
 
 - **The shell wins over `.env`** — a variable already exported in your terminal beats the one in the file. If a changed value seems to be ignored, run `unset NAME` and try again.
   **Seen in:** an old exported `RABBITMQ_URL` causing `ACCESS_REFUSED` after the login was changed.
+
+- **Pre-commit hook** — a script Git runs before each commit. If a check fails, the commit is stopped. It lives in the `.git` folder, which isn't shared, so everyone turns it on once with `pre-commit install`.
+  **Seen in:** `.pre-commit-config.yaml`, which lists the checks.
+
+- **`pass_filenames`** — whether pre-commit gives a check only the changed files. Ruff can work that way. ty can't, because a change in one file can cause an error in another.
+  **Seen in:** `pass_filenames: false` on the `ty` hook.
