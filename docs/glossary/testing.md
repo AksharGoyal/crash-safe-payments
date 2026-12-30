@@ -48,4 +48,13 @@ How this project checks its own code.
   **Seen in:** two copies of `test_deliver_returns_false_when_receiver_is_down` in an early version of `tests/test_deliver.py`.
 
 - **`AsyncMock`** — a stand-in object from Python's standard library. Anything called on it does nothing except record the call, and can be awaited. It lets a test ask "which queue was this sent to?" without running RabbitMQ.
-  **Seen in:** the planned tests for `handle`, using a fake channel and a fake message.
+  **Seen in:** `tests/test_handle.py`, with a fake channel and a fake message.
+
+- **Choosing the fake reply** — `handle_reply(503, ...)` passes `503` into `MockTransport`, which answers every request with it. No receiver is running and nothing goes over the network.
+  **Seen in:** `lambda request: httpx.Response(status)` in `tests/test_handle.py`.
+
+- **`call_args` is `None`** — a mock that was never called has no call to look at, so `publish.call_args.args` fails with `'NoneType' object has no attribute 'args'`. To check that nothing was sent, use `publish.assert_not_awaited()`.
+  **Seen in:** `test_accepted_event_is_only_acked`.
+
+- **`assert_awaited_once()`** — a check built into `AsyncMock`. It passes if the fake method was awaited exactly once, and fails the test if it was never awaited or awaited twice.
+  **Seen in:** `message.ack.assert_awaited_once()`: the original event was acked once.
