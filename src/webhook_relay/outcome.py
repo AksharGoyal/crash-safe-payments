@@ -1,3 +1,5 @@
+"""The possible results of a delivery, and how to tell them apart."""
+
 from enum import Enum, auto
 
 

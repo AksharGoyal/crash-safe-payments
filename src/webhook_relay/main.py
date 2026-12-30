@@ -1,3 +1,5 @@
+"""The API: accepts events over HTTP and puts them on the queue."""
+
 import os
 import uuid
 from collections.abc import AsyncGenerator

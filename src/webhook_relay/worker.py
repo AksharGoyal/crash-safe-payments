@@ -1,3 +1,5 @@
+"""The worker: delivers events from the queue and retries the ones that fail."""
+
 import asyncio
 import logging
 import os

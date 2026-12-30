@@ -1,3 +1,5 @@
+"""A stand-in receiver for trying the service locally."""
+
 import asyncio
 from typing import Annotated, Any
 

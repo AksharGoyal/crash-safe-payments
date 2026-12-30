@@ -63,4 +63,6 @@ What can go wrong on the way to the receiver, and what the service promises.
 
 - **Publish, then ack** — to move an event to another queue, publish the copy first and ack the original after. A crash in between leaves two copies, which the receiver can spot by ID. The other order could lose the event.
 
+- **Who does what in a retry** — the *worker* decides to retry, publishes the copy and acks the original. *RabbitMQ* only holds the copy and moves it back when it expires. The *worker* also decides when to give up.
+
 - **Dead-letter queue** — where an event goes when retrying won't help, such as after a `422` or the last attempt. A person can inspect it there and send it again.
