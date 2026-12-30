@@ -1,6 +1,6 @@
 # Testing
 
-How this project checks its own code without a real receiver.
+How this project checks its own code.
 
 - **Test** — a function that sets up a situation, runs the code and checks the result. pytest runs every function whose name starts with `test_`.
   **Seen in:** `tests/test_deliver.py`.
@@ -19,3 +19,15 @@ How this project checks its own code without a real receiver.
 
 - **Checking that a test can fail** — break the code on purpose and run the test. If it still passes, it isn't checking what you think.
   **Seen in:** removing `response.raise_for_status()` from `deliver` makes the 422 test fail.
+
+- **Fixture** — a function that prepares something a test needs. The test asks for it by using its name as a parameter. With `yield`, whatever comes after runs as clean-up once the test ends.
+  **Seen in:** `tests/conftest.py`, whose fixtures every test in the folder can use.
+
+- **Testcontainers** — a library that starts a Docker container for a test and removes it afterwards, so the test gets a clean, real RabbitMQ and never touches yours.
+  **Seen in:** the `rabbitmq_url` fixture.
+
+- **Crash test** — kill a program at the worst moment on purpose and check that nothing is lost.
+  **Seen in:** `tests/test_worker_crash.py`.
+
+- **Flaky test** — one that passes or fails without the code changing, often because it assumes something finishes quickly. Wait for the event itself, with a generous limit.
+  **Seen in:** `received.get(timeout=10)`, which returns as soon as the event arrives.
