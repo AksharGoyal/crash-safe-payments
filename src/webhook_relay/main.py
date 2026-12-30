@@ -9,7 +9,7 @@ from aio_pika.exceptions import AMQPError, ChannelInvalidStateError
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from webhook_relay.broker import QUEUE_NAME
+from webhook_relay.broker import QUEUE_NAME, declare_queues
 
 
 @asynccontextmanager
@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     async with connection:
         channel = await connection.channel()
-        await channel.declare_queue(QUEUE_NAME, durable=True)
+        await declare_queues(channel)
         app.state.channel = channel
         yield
 

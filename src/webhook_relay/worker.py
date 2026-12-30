@@ -6,9 +6,15 @@ from functools import partial
 
 import aio_pika
 import httpx
-from aio_pika.abc import AbstractIncomingMessage
+from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
-from webhook_relay.broker import QUEUE_NAME
+from webhook_relay.broker import (
+    DEAD_LETTER_QUEUE,
+    declare_queues,
+    retry_delay,
+    wait_queue_name,
+)
+from webhook_relay.outcome import Outcome, classify
 
 logger = logging.getLogger(__name__)
 in_flight: set[asyncio.Task] = set()
@@ -16,10 +22,10 @@ in_flight: set[asyncio.Task] = set()
 
 async def deliver(
     client: httpx.AsyncClient, url: str, event_id: str, body: bytes
-) -> bool:
-    """Return True if and only if the receiver accepts the event.
+) -> Outcome:
+    """Return what to do with an event after trying to deliver it.
 
-    An error reply, a timeout or a failed connection all count as not accepted.
+    A timeout or a failed connection means RETRY, since there is no reply.
 
     Preconditions:
         - client is open
@@ -31,22 +37,48 @@ async def deliver(
             content=body,
             headers={"webhook-id": event_id, "content-type": "application/json"},
         )
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        logger.error("failed %s %s", event_id, repr(exc))
-        return False
-    else:
+    except httpx.RequestError as exc:
+        logger.warning("failed %s %r", event_id, exc)
+        return Outcome.RETRY
+    outcome = classify(response.status_code)
+    if outcome is Outcome.DELIVERED:
         logger.info("delivered %s %s", event_id, response.status_code)
-        return True
+    else:
+        logger.warning("refused %s %s", event_id, response.status_code)
+    return outcome
+
+
+async def move(
+    channel: AbstractChannel,
+    message: AbstractIncomingMessage,
+    queue_name: str,
+    attempt: int,
+) -> None:
+    """Put a copy of message in another queue, then ack the original.
+
+    Preconditions:
+        - message has not been acked or rejected yet
+        - the queue exists
+    """
+    copy = aio_pika.Message(
+        message.body,
+        message_id=message.message_id,
+        headers={"attempt": attempt},
+        delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+    )
+    await channel.default_exchange.publish(copy, queue_name)
+    await message.ack()
 
 
 async def handle(
-    client: httpx.AsyncClient, url: str, message: AbstractIncomingMessage
+    channel: AbstractChannel,
+    client: httpx.AsyncClient,
+    url: str,
+    message: AbstractIncomingMessage,
 ) -> None:
-    """Deliver one message, then ack it if it was accepted or reject it if not.
+    """Deliver one message, then ack it, schedule a retry or give up on it.
 
-    A message with no ID is rejected without being sent. Rejected messages are
-    dropped, not requeued.
+    A message with no ID is dropped without being sent.
 
     Preconditions:
         - message has not been acked or rejected yet
@@ -59,10 +91,18 @@ async def handle(
         logger.warning("rejected: message has no ID")
         await message.reject(requeue=False)
         return
-    if await deliver(client, url, message.message_id, message.body):
+    attempt = message.headers.get("attempt", 1)
+    assert isinstance(attempt, int)
+    outcome = await deliver(client, url, message.message_id, message.body)
+    delay = retry_delay(attempt)
+    if outcome is Outcome.DELIVERED:
         await message.ack()
+    elif outcome is Outcome.RETRY and delay is not None:
+        logger.info("retrying %s in %s s", message.message_id, delay)
+        await move(channel, message, wait_queue_name(delay), attempt + 1)
     else:
-        await message.reject(requeue=False)
+        logger.error("gave up on %s after attempt %s", message.message_id, attempt)
+        await move(channel, message, DEAD_LETTER_QUEUE, attempt)
 
 
 async def main() -> None:
@@ -79,14 +119,14 @@ async def main() -> None:
     async with connection, httpx.AsyncClient(timeout=10) as client:
         channel = await connection.channel()
         await channel.set_qos(prefetch_count=5)
-        queue = await channel.declare_queue(QUEUE_NAME, durable=True)
+        queue = await declare_queues(channel)
 
         stop = asyncio.Event()
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, stop.set)
 
-        tag = await queue.consume(partial(handle, client, receiver_url))
+        tag = await queue.consume(partial(handle, channel, client, receiver_url))
         await stop.wait()
         logger.info("Stopping...")
         await queue.cancel(tag)
