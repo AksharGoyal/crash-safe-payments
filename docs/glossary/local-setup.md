@@ -46,3 +46,5 @@ Running RabbitMQ and the service on your own machine.
 
 - **`rabbitmqctl`** — RabbitMQ's own command-line tool, included in the container. `rabbitmqctl help` lists what it can do. Take care with `purge_queue`, which deletes every message in a queue.
   **Seen in:** checking the queues and their settings without opening the dashboard.
+
+- **Restart after a code change** — a running Python program keeps the code it started with. `fastapi dev` restarts itself when a file changes, but the worker doesn't, so stop it with Ctrl+C and start it again.

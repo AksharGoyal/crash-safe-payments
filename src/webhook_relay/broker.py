@@ -2,7 +2,7 @@ from aio_pika.abc import AbstractChannel, AbstractQueue
 
 QUEUE_NAME = "events"
 DEAD_LETTER_QUEUE = "events.dead"
-RETRY_DELAYS = (10, 60, 600)  # seconds
+RETRY_DELAYS = (10, 60, 300)  # seconds
 
 
 def retry_delay(attempt: int) -> int | None:
@@ -14,7 +14,7 @@ def retry_delay(attempt: int) -> int | None:
     >>> retry_delay(1)
     10
     >>> retry_delay(3)
-    600
+    300
     >>> retry_delay(4) is None
     True
     """

@@ -54,7 +54,7 @@ What can go wrong on the way to the receiver, and what the service promises.
 - **Dashboard feature labels** — short tags beside each queue: `D` durable, `TTL` messages expire, `DLX` and `DLK` where expired or rejected messages are sent, `Args` has extra settings. `DLX` marks a queue that sends messages away, so the wait queues have it and `events.dead` doesn't.
   **Seen in:** the "Features" column under "Queues and Streams".
 
-- **One wait queue per delay** — RabbitMQ expires messages only from the front of a queue, so a 10-second wait could get stuck behind a 10-minute one.
+- **One wait queue per delay** — RabbitMQ expires messages only from the front of a queue, so a 10-second wait could get stuck behind a 5-minute one.
 
 - **Dead-lettering** — RabbitMQ moving a message to another queue when it expires or is rejected. Despite the name, it isn't only for failures: the wait queues use it to send events back for another try.
   **Seen in:** the `x-dead-letter-...` settings in `declare_queues`.
