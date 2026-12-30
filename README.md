@@ -23,16 +23,19 @@ The API and the worker are separate processes, so events are still accepted whil
 ## What it promises
 
 - **Accepted events survive a worker crash.** If a worker stops before finishing an event, RabbitMQ hands the event to the next worker.
+- **Temporary failures are retried.** If the receiver can't be reached, times out, or replies `408`, `429` or `5xx`, the event is tried again after 10 seconds, 1 minute and 10 minutes. RabbitMQ holds it in between, so other events aren't blocked.
+- **Failed events are kept.** After the last try, or straight away for any other reply such as `422`, the event moves to the `events.dead` queue.
 - **The same event can arrive more than once**, always with the same `webhook-id` header. Receivers should use that ID to skip repeats.
 - **A normal stop finishes held deliveries.** On `SIGTERM` or Ctrl+C, the worker takes no new events and waits up to 15 seconds for the ones it holds. Any still unfinished go back to the queue.
 
 ### Known limits
 
-- Failed deliveries are not retried yet. If the receiver replies with an error, can't be reached or times out, the event is logged and dropped.
+- Events in `events.dead` have to be inspected and sent again by hand, using the RabbitMQ dashboard.
+- Retry waits are fixed, so events that failed together are also retried together.
 - Messages put on the queue without an ID are rejected, because receivers couldn't spot repeats. The API always sets one.
 - All events go to one receiver, set in the configuration.
 - The API has no authentication, so it is only meant to run locally.
-- Automated tests cover delivery and a worker crash, not the API or a normal shutdown.
+- Automated tests cover delivery and a worker crash, not retries, the API or a normal shutdown.
 
 ## Quickstart
 

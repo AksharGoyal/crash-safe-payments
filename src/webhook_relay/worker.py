@@ -8,7 +8,12 @@ import aio_pika
 import httpx
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
-from webhook_relay.broker import declare_queues
+from webhook_relay.broker import (
+    DEAD_LETTER_QUEUE,
+    declare_queues,
+    retry_delay,
+    wait_queue_name,
+)
 from webhook_relay.outcome import Outcome, classify
 
 logger = logging.getLogger(__name__)
@@ -66,12 +71,14 @@ async def move(
 
 
 async def handle(
-    client: httpx.AsyncClient, url: str, message: AbstractIncomingMessage
+    channel: AbstractChannel,
+    client: httpx.AsyncClient,
+    url: str,
+    message: AbstractIncomingMessage,
 ) -> None:
-    """Deliver one message, then ack it if it was accepted or reject it if not.
+    """Deliver one message, then ack it, schedule a retry or give up on it.
 
-    A message with no ID is rejected without being sent. Rejected messages are
-    dropped, not requeued.
+    A message with no ID is dropped without being sent.
 
     Preconditions:
         - message has not been acked or rejected yet
@@ -84,11 +91,18 @@ async def handle(
         logger.warning("rejected: message has no ID")
         await message.reject(requeue=False)
         return
+    attempt = message.headers.get("attempt", 1)
+    assert isinstance(attempt, int)
     outcome = await deliver(client, url, message.message_id, message.body)
+    delay = retry_delay(attempt)
     if outcome is Outcome.DELIVERED:
         await message.ack()
+    elif outcome is Outcome.RETRY and delay is not None:
+        logger.info("retrying %s in %s s", message.message_id, delay)
+        await move(channel, message, wait_queue_name(delay), attempt + 1)
     else:
-        await message.reject(requeue=False)
+        logger.error("gave up on %s after attempt %s", message.message_id, attempt)
+        await move(channel, message, DEAD_LETTER_QUEUE, attempt)
 
 
 async def main() -> None:
@@ -112,7 +126,7 @@ async def main() -> None:
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, stop.set)
 
-        tag = await queue.consume(partial(handle, client, receiver_url))
+        tag = await queue.consume(partial(handle, channel, client, receiver_url))
         await stop.wait()
         logger.info("Stopping...")
         await queue.cancel(tag)

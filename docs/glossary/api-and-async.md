@@ -34,7 +34,7 @@ How the API answers, and how one process handles several things at once.
   **Seen in:** an early version of `classify`, caught by its `422` doctest and by Ruff's `SIM222` rule.
 
 - **Enum** — a fixed set of named choices. It suits an answer with more than two possibilities, where `True` or `False` isn't enough and a misspelled string would go unnoticed.
-  **Seen in:** the planned `Outcome`: delivered, retry or give up.
+  **Seen in:** `Outcome` in `outcome.py`: delivered, retry or give up.
 
 - **Guard clause** — a check at the top of a function that deals with bad input and returns early, so the rest can assume good input.
   **Seen in:** `if message.message_id is None:` at the top of `handle`.

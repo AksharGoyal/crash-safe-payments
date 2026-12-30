@@ -38,13 +38,11 @@ What can go wrong on the way to the receiver, and what the service promises.
 
 - **Uncaught error in a handler** — if `handle` raises, the event is neither acked nor rejected. It keeps its prefetch place until the worker restarts, and five of them stop the worker taking anything new.
 
-## Retries (planned)
-
-The service doesn't retry yet. These are the ideas behind the next feature.
+## Retries
 
 - **Which failures to retry** — retry when a later attempt could succeed: no connection, a timeout, `408`, `429` or any `5xx`. Give up on other replies, such as `422`, because the same request will be refused again.
 
-- **Backoff and jitter** — wait longer after each failure, and add a little randomness so that events which failed together don't all retry together.
+- **Backoff and jitter** — wait longer after each failure (backoff), and add a little randomness so that events which failed together don't all retry together (jitter). The service has backoff, but not jitter yet.
 
 - **Thundering herd** — a crowd of retries hitting a receiver just as it recovers, which can knock it over again. Backoff and jitter prevent it.
 
