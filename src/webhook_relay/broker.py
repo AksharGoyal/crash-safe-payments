@@ -1,3 +1,5 @@
+"""The RabbitMQ queues, and how long to wait before each retry."""
+
 from aio_pika.abc import AbstractChannel, AbstractQueue
 
 QUEUE_NAME = "events"

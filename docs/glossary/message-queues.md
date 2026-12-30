@@ -43,3 +43,12 @@ How an event waits in RabbitMQ and reaches the worker.
 
 - **Automatic reconnect** — a robust connection keeps trying to come back after the broker disappears. It covers a connection that was lost, not the first one: if RabbitMQ is down when a process starts, that process stops with an error.
   **Seen in:** `aio_pika.connect_robust`.
+
+- **p50, p95 and p99** — put all the waits in order: half are shorter than p50 (the median), 95% are shorter than p95, and 99% are shorter than p99. An average hides the slow ones; p95 and p99 show them.
+  **Seen in:** the output of `scripts/compare_delivery.py`.
+
+- **Polling interval** — how long a polling worker sleeps when it finds nothing. An event that arrives during the sleep waits for the rest of it, so a longer interval means later events, and a shorter one means more empty requests.
+  **Seen in:** `POLL_INTERVAL` in `scripts/compare_delivery.py`.
+
+- **`queue.get(fail=False)`** — asks RabbitMQ for one message now. With `fail=False` an empty queue gives `None`; by default it raises `QueueEmpty`. `help(Queue.get)` lists the other settings.
+  **Seen in:** `poll` in `scripts/compare_delivery.py`.

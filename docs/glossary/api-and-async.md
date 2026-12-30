@@ -87,3 +87,6 @@ How the API answers, and how one process handles several things at once.
 
 - **`discard` vs `remove`** — both take an item out of a set. `remove` raises an error if it isn't there; `discard` doesn't mind.
   **Seen in:** `in_flight.discard` in `worker.py`.
+
+- **Module docstring** — a string at the top of a file that says what the file is for. Most useful on scripts, which people open without knowing the project.
+  **Seen in:** the first line of `scripts/compare_delivery.py`.
