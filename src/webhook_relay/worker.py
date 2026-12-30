@@ -8,7 +8,7 @@ import aio_pika
 import httpx
 from aio_pika.abc import AbstractIncomingMessage
 
-from webhook_relay.broker import QUEUE_NAME
+from webhook_relay.broker import declare_queues
 
 logger = logging.getLogger(__name__)
 in_flight: set[asyncio.Task] = set()
@@ -79,7 +79,7 @@ async def main() -> None:
     async with connection, httpx.AsyncClient(timeout=10) as client:
         channel = await connection.channel()
         await channel.set_qos(prefetch_count=5)
-        queue = await channel.declare_queue(QUEUE_NAME, durable=True)
+        queue = await declare_queues(channel)
 
         stop = asyncio.Event()
         loop = asyncio.get_running_loop()

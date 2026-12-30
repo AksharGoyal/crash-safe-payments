@@ -40,3 +40,9 @@ Running RabbitMQ and the service on your own machine.
 
 - **`pass_filenames`** — whether pre-commit gives a check only the changed files. Ruff can work that way. ty can't, because a change in one file can cause an error in another.
   **Seen in:** `pass_filenames: false` on the `ty` hook.
+
+- **`docker compose exec`** — runs a command inside a container that is already running. The first word after it is the service name from `compose.yml`; the rest is the command.
+  **Seen in:** `docker compose exec rabbitmq rabbitmqctl list_queues name messages`.
+
+- **`rabbitmqctl`** — RabbitMQ's own command-line tool, included in the container. `rabbitmqctl help` lists what it can do. Take care with `purge_queue`, which deletes every message in a queue.
+  **Seen in:** checking the queues and their settings without opening the dashboard.

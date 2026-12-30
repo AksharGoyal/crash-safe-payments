@@ -28,6 +28,14 @@ How the API answers, and how one process handles several things at once.
 - **Precondition** — something that must already be true when a function is called. The caller is responsible for it; the function doesn't check.
   **Seen in:** the `Preconditions:` list in the docstring of `deliver`.
 
+- **Enum members count as true** — every `Outcome` is true in an `if`, even `GIVE_UP`. So `if await deliver(...)` would ack every event. Compare with the exact choice instead: `outcome is Outcome.DELIVERED`.
+
+- **Always-true condition** — `status in (408, 429) or 503` is true for every status, because Python reads `503` as a condition of its own, and any number except `0` counts as true. Each side of `or` needs its own full comparison.
+  **Seen in:** an early version of `classify`, caught by its `422` doctest and by Ruff's `SIM222` rule.
+
+- **Enum** — a fixed set of named choices. It suits an answer with more than two possibilities, where `True` or `False` isn't enough and a misspelled string would go unnoticed.
+  **Seen in:** the planned `Outcome`: delivered, retry or give up.
+
 - **Guard clause** — a check at the top of a function that deals with bad input and returns early, so the rest can assume good input.
   **Seen in:** `if message.message_id is None:` at the top of `handle`.
 

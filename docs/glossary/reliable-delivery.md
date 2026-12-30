@@ -35,3 +35,28 @@ What can go wrong on the way to the receiver, and what the service promises.
 
 - **Redelivered flag** — set by the broker on a message it has handed out before. A hint that the work may already be done, not proof.
   **Seen in:** the "Redelivered" field under "Get messages" on the queue's page.
+
+## Retries (planned)
+
+The service doesn't retry yet. These are the ideas behind the next feature.
+
+- **Which failures to retry** — retry when a later attempt could succeed: no connection, a timeout, `408`, `429` or any `5xx`. Give up on other replies, such as `422`, because the same request will be refused again.
+
+- **Backoff and jitter** — wait longer after each failure, and add a little randomness so that events which failed together don't all retry together.
+
+- **Thundering herd** — a crowd of retries hitting a receiver just as it recovers, which can knock it over again. Backoff and jitter prevent it.
+
+- **Wait queue** — a queue nobody reads, used as a timer. A failed event sits there until it expires, and RabbitMQ moves it back to the main queue. Sleeping in the worker instead would hold one of its 5 places and block new events.
+
+- **Queue arguments** — extra settings given when a queue is created: `x-message-ttl` is how long a message may stay, in milliseconds, and the two `x-dead-letter-...` settings say where it goes next. They can't be changed on an existing queue; declaring it again with different values fails with `PRECONDITION_FAILED`.
+  **Seen in:** `declare_queues`, and `rabbitmqctl list_queues name arguments`.
+
+- **Dashboard feature labels** — short tags beside each queue: `D` durable, `TTL` messages expire, `DLX` and `DLK` where expired or rejected messages are sent, `Args` has extra settings. `DLX` marks a queue that sends messages away, so the wait queues have it and `events.dead` doesn't.
+  **Seen in:** the "Features" column under "Queues and Streams".
+
+- **One wait queue per delay** — RabbitMQ expires messages only from the front of a queue, so a 10-second wait could get stuck behind a 10-minute one.
+
+- **Dead-lettering** — RabbitMQ moving a message to another queue when it expires or is rejected. Despite the name, it isn't only for failures: the wait queues use it to send events back for another try.
+  **Seen in:** the `x-dead-letter-...` settings in `declare_queues`.
+
+- **Dead-letter queue** — where an event goes when retrying won't help, such as after a `422` or the last attempt. A person can inspect it there and send it again.
