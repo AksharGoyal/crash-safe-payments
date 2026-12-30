@@ -42,7 +42,7 @@ What can go wrong on the way to the receiver, and what the service promises.
 
 - **Which failures to retry** — retry when a later attempt could succeed: no connection, a timeout, `408`, `429` or any `5xx`. Give up on other replies, such as `422`, because the same request will be refused again.
 
-- **Backoff and jitter** — wait longer after each failure (backoff), and add a little randomness so that events which failed together don't all retry together (jitter). The service has backoff, but not jitter yet.
+- **Backoff and jitter** — wait longer after each failure (backoff), and add a little randomness so that events which failed together don't all retry together (jitter). The service has backoff only: RabbitMQ expires messages from the front of a queue, which cancels out most random waits, and prefetch already limits a worker to 5 requests at a time.
 
 - **Thundering herd** — a crowd of retries hitting a receiver just as it recovers, which can knock it over again. Backoff and jitter prevent it.
 
