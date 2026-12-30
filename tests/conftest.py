@@ -44,14 +44,20 @@ def received():
 
 
 @pytest.fixture
-def receiver_url(received):
+def replies():
+    """Status codes for the receiver to send, in order; 200 when empty."""
+    return Queue()
+
+
+@pytest.fixture
+def receiver_url(received, replies):
     """Start a receiver that takes 2 seconds to reply."""
 
     class Receiver(BaseHTTPRequestHandler):
         def do_POST(self):
             received.put(self.headers["webhook-id"])
             time.sleep(2)
-            self.send_response(200)
+            self.send_response(200 if replies.empty() else replies.get())
             self.end_headers()
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Receiver)

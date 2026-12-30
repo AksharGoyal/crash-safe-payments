@@ -35,7 +35,7 @@ The API and the worker are separate processes, so events are still accepted whil
 - Messages put on the queue without an ID are rejected, because receivers couldn't spot repeats. The API always sets one.
 - All events go to one receiver, set in the configuration.
 - The API has no authentication, so it is only meant to run locally.
-- Automated tests cover delivery and a worker crash, not retries, the API or a normal shutdown.
+- Automated tests cover delivery, retries and a worker crash, not the API or a normal shutdown.
 
 ## Quickstart
 

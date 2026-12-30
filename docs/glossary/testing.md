@@ -47,6 +47,9 @@ How this project checks its own code.
 - **Two tests with one name** — Python keeps only the last function with a given name, so the earlier test never runs and nothing fails. Ruff reports it as `F811`.
   **Seen in:** two copies of `test_deliver_returns_false_when_receiver_is_down` in an early version of `tests/test_deliver.py`.
 
+- **Scripted replies** — a list of answers the fake receiver works through, so a test can say "refuse the first time, accept the second".
+  **Seen in:** the `replies` fixture and `replies.put(503)` in `tests/test_retry.py`.
+
 - **`AsyncMock`** — a stand-in object from Python's standard library. Anything called on it does nothing except record the call, and can be awaited. It lets a test ask "which queue was this sent to?" without running RabbitMQ.
   **Seen in:** `tests/test_handle.py`, with a fake channel and a fake message.
 
