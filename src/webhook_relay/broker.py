@@ -5,6 +5,24 @@ DEAD_LETTER_QUEUE = "events.dead"
 RETRY_DELAYS = (10, 60, 600)  # seconds
 
 
+def retry_delay(attempt: int) -> int | None:
+    """Return the seconds to wait after a failed attempt, or None to stop.
+
+    Preconditions:
+        - attempt >= 1
+
+    >>> retry_delay(1)
+    10
+    >>> retry_delay(3)
+    600
+    >>> retry_delay(4) is None
+    True
+    """
+    if attempt > len(RETRY_DELAYS):
+        return None
+    return RETRY_DELAYS[attempt - 1]
+
+
 def wait_queue_name(delay: int) -> str:
     """Return the name of the queue that holds events for delay seconds.
 

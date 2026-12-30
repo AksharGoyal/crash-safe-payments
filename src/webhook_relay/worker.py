@@ -6,7 +6,7 @@ from functools import partial
 
 import aio_pika
 import httpx
-from aio_pika.abc import AbstractIncomingMessage
+from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
 from webhook_relay.broker import declare_queues
 from webhook_relay.outcome import Outcome, classify
@@ -41,6 +41,28 @@ async def deliver(
     else:
         logger.warning("refused %s %s", event_id, response.status_code)
     return outcome
+
+
+async def move(
+    channel: AbstractChannel,
+    message: AbstractIncomingMessage,
+    queue_name: str,
+    attempt: int,
+) -> None:
+    """Put a copy of message in another queue, then ack the original.
+
+    Preconditions:
+        - message has not been acked or rejected yet
+        - the queue exists
+    """
+    copy = aio_pika.Message(
+        message.body,
+        message_id=message.message_id,
+        headers={"attempt": attempt},
+        delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+    )
+    await channel.default_exchange.publish(copy, queue_name)
+    await message.ack()
 
 
 async def handle(

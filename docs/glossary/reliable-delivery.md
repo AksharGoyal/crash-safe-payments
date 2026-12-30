@@ -63,4 +63,6 @@ The service doesn't retry yet. These are the ideas behind the next feature.
 
 - **Attempt count** — how many times an event has been tried, carried in a message header. The worker can't remember it, because it may restart or a different worker may handle the next try.
 
+- **Publish, then ack** — to move an event to another queue, publish the copy first and ack the original after. A crash in between leaves two copies, which the receiver can spot by ID. The other order could lose the event.
+
 - **Dead-letter queue** — where an event goes when retrying won't help, such as after a `422` or the last attempt. A person can inspect it there and send it again.
