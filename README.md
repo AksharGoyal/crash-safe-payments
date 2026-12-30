@@ -120,6 +120,22 @@ To run only the fast tests, which need no Docker:
 uv run pytest tests/test_deliver.py
 ```
 
+## Contributing
+
+Turn on the checks that run before each commit (Ruff and ty):
+
+```bash
+uv run pre-commit install
+```
+
+To run them on every file:
+
+```bash
+uv run pre-commit run --all-files
+```
+
+Every public function needs a docstring: what it does, then any preconditions. Add `>>>` examples only where they can run as doctests. Type hints already give the signature, so don't repeat it.
+
 ## Glossary
 
 New to any of the terms above? See [docs/glossary](docs/glossary/README.md).

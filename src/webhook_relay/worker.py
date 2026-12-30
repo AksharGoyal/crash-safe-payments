@@ -17,7 +17,14 @@ in_flight: set[asyncio.Task] = set()
 async def deliver(
     client: httpx.AsyncClient, url: str, event_id: str, body: bytes
 ) -> bool:
-    """Send one event to the receiver; return whether it was accepted."""
+    """Return True if and only if the receiver accepts the event.
+
+    An error reply, a timeout or a failed connection all count as not accepted.
+
+    Preconditions:
+        - client is open
+        - url is a full HTTP address
+    """
     try:
         response = await client.post(
             url,
@@ -36,6 +43,14 @@ async def deliver(
 async def handle(
     client: httpx.AsyncClient, url: str, message: AbstractIncomingMessage
 ) -> None:
+    """Deliver one message, then ack it if it was accepted or reject it if not.
+
+    A message with no ID is rejected without being sent. Rejected messages are
+    dropped, not requeued.
+
+    Preconditions:
+        - message has not been acked or rejected yet
+    """
     task = asyncio.current_task()
     assert task is not None
     in_flight.add(task)
@@ -51,6 +66,14 @@ async def handle(
 
 
 async def main() -> None:
+    """Deliver events from the queue until told to stop.
+
+    On SIGTERM or Ctrl+C, take no new events and give the ones already
+    started up to 15 seconds to finish.
+
+    Preconditions:
+        - RABBITMQ_URL and RECEIVER_URL are set in the environment
+    """
     receiver_url = os.environ["RECEIVER_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     async with connection, httpx.AsyncClient(timeout=10) as client:

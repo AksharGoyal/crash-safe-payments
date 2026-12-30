@@ -22,6 +22,12 @@ How the API answers, and how one process handles several things at once.
 - **Dependency injection** — giving a function what it needs instead of letting it create its own. `deliver` receives its HTTP client, so all deliveries can share one, and a test can pass in a fake.
   **Seen in:** the `client` and `url` parameters of `deliver` in `worker.py`.
 
+- **Docstring** — the text at the top of a function that says what it is for. Type hints already show what goes in and out, so it covers what they can't, such as when a message is rejected.
+  **Seen in:** `handle` in `worker.py`. FastAPI also shows the one on `accept_event` on the `/docs` page.
+
+- **Precondition** — something that must already be true when a function is called. The caller is responsible for it; the function doesn't check.
+  **Seen in:** the `Preconditions:` list in the docstring of `deliver`.
+
 - **Guard clause** — a check at the top of a function that deals with bad input and returns early, so the rest can assume good input.
   **Seen in:** `if message.message_id is None:` at the top of `handle`.
 

@@ -31,3 +31,9 @@ How this project checks its own code.
 
 - **Flaky test** — one that passes or fails without the code changing, often because it assumes something finishes quickly. Wait for the event itself, with a generous limit.
   **Seen in:** `received.get(timeout=10)`, which returns as soon as the event arrives.
+
+- **Subprocess** — another program started from your code. The crash test runs the worker this way, so it can kill the worker without stopping itself.
+  **Seen in:** the `start_worker` fixture.
+
+- **Background thread** — runs a function while the rest of the program carries on. The pretend receiver needs one because `serve_forever()` never returns until it is told to stop.
+  **Seen in:** the `receiver_url` fixture.
