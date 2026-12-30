@@ -7,6 +7,8 @@ How an event waits in RabbitMQ and reaches the worker.
 - **Webhook** — an HTTP request one system sends to another to say "this happened", such as "order 42 was paid". The receiver doesn't have to keep asking.
   **Seen in:** the `POST` in `src/webhook_relay/worker.py`; `scripts/receiver.py` plays the other side.
 
+- **Relay** — something that passes on what it is given. This service takes an event from one system and hands it to another, which is where the name `webhook-relay` comes from.
+
 - **Message broker** — a program that holds messages between the part that creates them and the part that processes them, like a post office. The API can answer at once even when the receiver is slow or the worker is stopped. RabbitMQ is the broker here.
   **Seen in:** the `rabbitmq` service in `compose.yml`.
 
