@@ -37,3 +37,9 @@ How this project checks its own code.
 
 - **Background thread** — runs a function while the rest of the program carries on. The pretend receiver needs one because `serve_forever()` never returns until it is told to stop.
   **Seen in:** the `receiver_url` fixture.
+
+- **Continuous integration (CI)** — a service that runs every check on a clean machine for each pull request. Local hooks can be skipped or never installed; CI can't be forgotten.
+  **Seen in:** `.github/workflows/checks.yml`, run by GitHub Actions.
+
+- **`uv sync --locked`** — installs exactly the versions in `uv.lock`, and fails if that file is out of date instead of quietly changing it.
+  **Seen in:** the install step in `checks.yml`.

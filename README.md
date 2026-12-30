@@ -134,6 +134,8 @@ To run them on every file:
 uv run pre-commit run --all-files
 ```
 
+GitHub Actions runs the same checks, plus all the tests, on every pull request.
+
 Every public function needs a docstring: what it does, then any preconditions. Add `>>>` examples only where they can run as doctests. Type hints already give the signature, so don't repeat it.
 
 ## Glossary

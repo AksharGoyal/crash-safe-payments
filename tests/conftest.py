@@ -69,7 +69,6 @@ def start_worker(rabbitmq_url, receiver_url):
 
     def start() -> subprocess.Popen:
         command = [sys.executable, "-m", "webhook_relay.worker"]
-        print(f"{command=}")
         worker = subprocess.Popen(command, env=env)
         workers.append(worker)
         return worker
