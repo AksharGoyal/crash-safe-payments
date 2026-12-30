@@ -79,6 +79,9 @@ How the API answers, and how one process handles several things at once.
 - **Task** — a job the event loop runs alongside others. Each message gets its own, so 5 deliveries that take 5 seconds each finish in about 5 seconds, not 25.
   **Seen in:** `asyncio.current_task()` at the start of `handle`.
 
+- **`nonlocal`** — lets an inner function change a variable that belongs to the function around it. Without it, `done += 1` would try to create a new variable and fail.
+  **Seen in:** the counter in `scripts/compare_prefetch.py`.
+
 - **`asyncio.Event`** — a flag that starts off. Code can wait for it, and something else switches it on.
   **Seen in:** `stop = asyncio.Event()` in `worker.py`, switched on by a signal.
 

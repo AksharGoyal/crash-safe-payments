@@ -61,3 +61,9 @@ How this project checks its own code.
 
 - **`assert_awaited_once()`** — a check built into `AsyncMock`. It passes if the fake method was awaited exactly once, and fails the test if it was never awaited or awaited twice.
   **Seen in:** `message.ack.assert_awaited_once()`: the original event was acked once.
+
+- **Overriding a fixture** — a test file can define a fixture with the same name as one in `conftest.py`, and tests in that file use theirs instead. It changes one setting without copying the rest.
+  **Seen in:** a shorter `reply_time` for the 200-event crash test.
+
+- **"fixture ... not found"** — pytest only treats a function as a fixture if `@pytest.fixture` is directly above it. Without that line, every test that needs it stops with this error.
+  **Seen in:** `receiver_url` losing its decorator while `conftest.py` was being edited.

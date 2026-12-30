@@ -66,3 +66,5 @@ What can go wrong on the way to the receiver, and what the service promises.
 - **Who does what in a retry** — the *worker* decides to retry, publishes the copy and acks the original. *RabbitMQ* only holds the copy and moves it back when it expires. The *worker* also decides when to give up.
 
 - **Dead-letter queue** — where an event goes when retrying won't help, such as after a `422` or the last attempt. A person can inspect it there and send it again.
+
+- **Most repeats after a crash** — the prefetch limit. RabbitMQ sends back only the events the worker hadn't acked, and it never holds more than that limit. With a prefetch of 5, one crash repeats at most 5 events.
