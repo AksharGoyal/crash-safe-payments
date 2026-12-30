@@ -38,6 +38,12 @@ def publish(rabbitmq_url):
 
 
 @pytest.fixture
+def reply_time():
+    """Seconds the receiver takes to reply. A test file can override it."""
+    return 2
+
+
+@pytest.fixture
 def received():
     """IDs of the events the receiver got, in order."""
     return Queue()
@@ -50,13 +56,13 @@ def replies():
 
 
 @pytest.fixture
-def receiver_url(received, replies):
-    """Start a receiver that takes 2 seconds to reply."""
+def receiver_url(received, replies, reply_time):
+    """Start a receiver that takes reply_time seconds to reply."""
 
     class Receiver(BaseHTTPRequestHandler):
         def do_POST(self):
             received.put(self.headers["webhook-id"])
-            time.sleep(2)
+            time.sleep(reply_time)
             self.send_response(200 if replies.empty() else replies.get())
             self.end_headers()
 

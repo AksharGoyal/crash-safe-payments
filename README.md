@@ -140,7 +140,7 @@ The worker uses 5. A higher limit is faster only while the receiver can handle t
 uv run pytest
 ```
 
-Docker must be running. The crash test starts its own temporary RabbitMQ, kills a worker in the middle of a delivery, and checks that the next worker delivers the same event again.
+Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice.
 
 To run only the fast tests, which need no Docker:
 
