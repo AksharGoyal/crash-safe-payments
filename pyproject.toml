@@ -21,5 +21,6 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "testcontainers[rabbitmq]>=4.16.0",
     "ty>=1.5.0",
 ]

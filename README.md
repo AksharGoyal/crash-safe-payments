@@ -30,7 +30,7 @@ The API and the worker are separate processes, so events are still accepted whil
 - Messages put on the queue without an ID are rejected, because receivers couldn't spot repeats. The API always sets one.
 - All events go to one receiver, set in the configuration.
 - The API has no authentication, so it is only meant to run locally.
-- Automated tests cover only the delivery step so far, not RabbitMQ or shutdown.
+- Automated tests cover delivery and a worker crash, not the API or a normal shutdown.
 
 ## Quickstart
 
@@ -112,7 +112,13 @@ The worker logs `Stopping...`, finishes the 5 events it holds, and exits. The ot
 uv run pytest
 ```
 
-The tests use a pretend receiver, so they need neither RabbitMQ nor a network connection.
+Docker must be running. The crash test starts its own temporary RabbitMQ, kills a worker in the middle of a delivery, and checks that the next worker delivers the same event again.
+
+To run only the fast tests, which need no Docker:
+
+```bash
+uv run pytest tests/test_deliver.py
+```
 
 ## Glossary
 
