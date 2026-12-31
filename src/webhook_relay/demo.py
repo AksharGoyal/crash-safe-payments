@@ -37,7 +37,7 @@ OFFLINE_SECONDS = 5  # less than the first retry wait, so one retry is enough
 
 WEB_ORIGIN = "https://akshargoyal.github.io"
 
-COMPARE_SECONDS = 20
+COMPARE_SECONDS = 30
 
 DAILY_QUEUE = "demo.payments"  # holds one byte for each payment sent today
 PAYMENTS_PER_DAY = 10_000
@@ -93,6 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     app.state.worker = None
     app.state.pull_worker = None  # runs only during a comparison
     app.state.prefetch = 5
+    app.state.pause = 0  # seconds added to each delivery
     app.state.sent = 0
     app.state.received = 0
     app.state.count = 0  # payments in this run
@@ -155,8 +156,7 @@ async def handle_delivery(
         app.state.received += 1
     if app.state.replies[event_id] != HTTPStatus.OK:  # a saved payment stays saved
         app.state.replies[event_id] = response.status_code
-    if not app.state.comparing:
-        await asyncio.sleep(0.2)
+    await asyncio.sleep(app.state.pause)
     return response
 
 
@@ -224,6 +224,8 @@ async def send_payments(
     app.state.comparing = False
     app.state.count = count
     app.state.prefetch = prefetch
+    # Slow enough to follow, but a run never needs much more than two minutes.
+    app.state.pause = min(0.4, 120 * prefetch / count)
     app.state.worker = start_worker(request.scope["server"][1], prefetch)
     bodies = [PAYMENT] * count
     if broken:
@@ -240,6 +242,7 @@ async def compare(request: Request, count: Count = 200) -> dict[str, int]:
     app.state.count = count
     app.state.arriving = count
     app.state.prefetch = 5
+    app.state.pause = 0  # it would make the pulling worker fall behind
     port = request.scope["server"][1]
     app.state.worker = start_worker(port, prefetch=5)
     app.state.pull_worker = start_worker(port, prefetch=1, pull=True)
@@ -248,7 +251,7 @@ async def compare(request: Request, count: Count = 200) -> dict[str, int]:
 
 
 async def trickle(count: int) -> None:
-    """Put payments on both queues at the same random moments, over 20 seconds."""
+    """Put payments on both queues at the same random moments, over 30 seconds."""
     pull_worker = app.state.pull_worker
     try:
         async with asyncio.timeout(30):
