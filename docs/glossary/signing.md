@@ -1,6 +1,6 @@
 # Signing
 
-How the receiver can tell that an event really came from this service. This part is still being built.
+How the receiver can tell that an event really came from this service.
 
 - **Webhook signature** — a short code sent with each event. Only someone who knows the secret can make the right one, so a made-up payment is refused.
 
@@ -30,3 +30,11 @@ How the receiver can tell that an event really came from this service. This part
 
 - **New signature for each try** — the receiver refuses a time more than 5 minutes old, so a saved signature would be too old by a later retry. The worker makes a new time and signature for each try, and only the event ID stays the same.
   **Seen in:** the top of `deliver` in `worker.py`.
+
+- **401 for a bad signature** — "I can't tell who you are". The worker doesn't retry it, because sending the same thing again won't help, so the event goes straight to `events.dead`. If the worker and receiver have different secrets, every event ends up there.
+  **Seen in:** `check_signature` in `receiver.py`.
+  **Read more:** [MDN: 401 Unauthorized](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/401)
+
+- **`Depends`** — tells FastAPI to run another function before the route. If that function raises an error, the route never runs.
+  **Seen in:** `Depends(check_signature)` in `receiver.py`.
+  **Read more:** [FastAPI: Dependencies in route decorators](https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-in-path-operation-decorators/)
