@@ -117,7 +117,7 @@ How the API answers, and how one process handles several things at once.
 - **Why the worker starts with the first run** — the worker has to be told which port the app is on. `lifespan` runs before the app takes requests and isn't told the port, but every request carries it, so the first `POST /runs` can pass it on.
   **Seen in:** `request.scope["server"][1]` in `demo.py`.
 
-- **Middleware** — code that runs around every request, like a receptionist everyone passes on the way in and out. `call_next(request)` lets the request through and gives back the reply. The demo uses it to count deliveries and to hold each reply for 0.2 seconds.
+- **Middleware** — code that runs around every request, like a receptionist everyone passes on the way in and out. `call_next(request)` lets the request through and gives back the reply. The demo uses it to count deliveries and to hold each reply for up to 0.4 seconds, so that people can follow.
   **Seen in:** `handle_delivery` in `demo.py`.
   **Read more:** [FastAPI: Middleware](https://fastapi.tiangolo.com/tutorial/middleware/)
 
@@ -140,7 +140,7 @@ How the API answers, and how one process handles several things at once.
   **Seen in:** the prefetch limit on `POST /runs` in `demo.py`.
   **Read more:** [FastAPI: Query parameters and validations](https://fastapi.tiangolo.com/tutorial/query-params-str-validations/)
 
-- **`asyncio.create_task`** — starts a coroutine in the background, so the endpoint can reply at once. The demo uses it to send payments over 20 seconds while the page is already asking for the status.
+- **`asyncio.create_task`** — starts a coroutine in the background, so the endpoint can reply at once. The demo uses it to send payments over 30 seconds while the page is already asking for the status.
   **Seen in:** `compare` in `demo.py`.
   **Read more:** [Python docs: Creating tasks](https://docs.python.org/3/library/asyncio-task.html#creating-tasks)
 

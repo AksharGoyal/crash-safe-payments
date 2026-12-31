@@ -144,7 +144,7 @@ In a second terminal, send the payments and crash the worker about two seconds l
 curl -X POST http://127.0.0.1:8000/runs && sleep 2 && curl -X POST http://127.0.0.1:8000/crash
 ```
 
-About ten seconds later, look at the result:
+About 20 seconds later, look at the result:
 
 ```bash
 curl http://127.0.0.1:8000/status
@@ -189,13 +189,13 @@ A polling worker asks for an event, and sleeps for a second when there is none. 
 
 These are from one run on one computer, with RabbitMQ on the same machine. With 200 events, p99 depends on the slowest two or three, so it changes between runs. To measure it yourself, start RabbitMQ and run the script with the same `uv run` options as the worker in the [Quickstart](#quickstart).
 
-The demo app can show the difference too. This sends 200 payments to each kind of worker, at the same random moments over 20 seconds:
+The demo app can show the difference too. This sends 200 payments to each kind of worker, at the same random moments over 30 seconds:
 
 ```bash
 curl -X POST "http://127.0.0.1:8000/comparisons?count=200"
 ```
 
-After about 25 seconds, `/status` shows how long the payments waited under `pull` and `push`, and how often the polling worker asked and got nothing. In a run of 1,000 payments each on one computer, a payment typically waited 499 ms with polling and 3 ms with push.
+After about 35 seconds, `/status` shows how long the payments waited under `pull` and `push`, and how often the polling worker asked and got nothing. In a run of 1,000 payments each on one computer, a payment typically waited 499 ms with polling and 3 ms with push.
 
 The polling worker has its own queue, `demo.pull`, so the two never compete for a payment. `count` can be 50 to 1,000, and both halves count towards the daily limit.
 
