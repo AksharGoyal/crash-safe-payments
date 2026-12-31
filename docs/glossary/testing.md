@@ -69,3 +69,6 @@ How this project checks its own code.
   **Seen in:** `receiver_url` losing its decorator while `conftest.py` was being edited.
 
 - **A passing test that proves too little** — the first `record_payment` test used only one event, so it still passed when every payment was saved under the same wrong ID. Testing a second, different event caught it.
+
+- **Deprecation warning** — a library saying "this still works, but will be removed later". It isn't a failure. The file path in the warning shows whose code has to change.
+  **Seen in:** the end of a full test run. Those come from testcontainers, the library that starts RabbitMQ for the tests.
