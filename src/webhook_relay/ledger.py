@@ -41,3 +41,21 @@ def record_payment(
             (event_id, customer, cents),
         )
     return result.rowcount > 0
+
+
+def balance(db: sqlite3.Connection, customer: str) -> int:
+    """Return the customer's balance in cents.
+
+    >>> db = open_ledger(":memory:")
+    >>> balance(db, "Asha")
+    0
+    >>> _ = record_payment(db, "evt-1", "Asha", 1000)
+    >>> _ = record_payment(db, "evt-2", "Asha", 250)
+    >>> _ = record_payment(db, "evt-3", "Ben", 500)
+    >>> balance(db, "Asha")
+    1250
+    """
+    row = db.execute(
+        "SELECT COALESCE(SUM(cents), 0) FROM payments WHERE customer = ?", (customer,)
+    ).fetchone()
+    return row[0]

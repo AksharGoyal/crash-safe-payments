@@ -16,3 +16,12 @@ The receiving side: it saves payments and works out balances. This part is still
 
 - **`STRICT`** — makes SQLite refuse a value of the wrong type. Without it, the text `"cents"` could be saved as an amount.
   **Seen in:** the `payments` table in `ledger.py`.
+
+- **`:memory:`** — a special name that tells SQLite to keep the database in memory instead of a file. Each call to `open_ledger(":memory:")` gives a new, empty ledger, so tests don't affect each other.
+  **Seen in:** the doctests in `ledger.py`.
+
+- **Connection (`db`)** — the open link to the ledger. `record_payment` and `balance` are given it, so they work the same with a file or with memory.
+
+- **`COALESCE`** — returns the first value that isn't empty. The sum of no payments is empty (`NULL`), so `COALESCE(SUM(cents), 0)` turns it into 0.
+
+- **Check-then-save race** — two copies of an event both check "is it saved?", both see "no", and both save. Letting the database refuse the second copy leaves no gap between the check and the save.
