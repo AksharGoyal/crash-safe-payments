@@ -136,7 +136,7 @@ LEDGER_PATH=:memory: uv run --env-file .env fastapi dev src/webhook_relay/demo.p
 In a second terminal, send the payments and crash the worker about two seconds later:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/runs; sleep 2; curl -X POST http://127.0.0.1:8000/crash
+curl -X POST http://127.0.0.1:8000/runs && sleep 2 && curl -X POST http://127.0.0.1:8000/crash
 ```
 
 About ten seconds later, look at the result:

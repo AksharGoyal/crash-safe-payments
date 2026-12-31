@@ -49,3 +49,6 @@ Running RabbitMQ and the service on your own machine.
   **Seen in:** checking the queues and their settings without opening the dashboard.
 
 - **Restart after a code change** — a running Python program keeps the code it started with. `fastapi dev` restarts itself when a file changes, but the worker doesn't, so stop it with Ctrl+C and start it again.
+
+- **`\;` after pasting a command** — some zsh setups add a backslash before special characters when you paste a web address. `;` normally ends a command, but `\;` is plain text, so the address becomes `/runs;` and everything after it is passed to the same `curl`. Putting a space after the address, as in `/runs && sleep 2`, avoids it.
+  **Seen in:** the "Try a crash" commands in the README.
