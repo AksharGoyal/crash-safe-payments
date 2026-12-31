@@ -132,7 +132,7 @@ RabbitMQ creates the login only when its volume is empty. To change it later, re
 
 `demo.py` sends 200 made-up payments of $1 and kills the worker while it is delivering them. It contains the receiver and starts the worker itself, so stop any other worker first.
 
-It removes any events waiting in the queues when it starts, so don't point it at a RabbitMQ that holds events you need.
+It empties every queue when it starts, `events.dead` included, so don't point it at a RabbitMQ that holds events you need.
 
 ```bash
 LEDGER_PATH=:memory: uv run --env-file .env fastapi dev src/webhook_relay/demo.py
@@ -153,6 +153,11 @@ curl http://127.0.0.1:8000/status
 `repeats` counts the payments that were delivered twice, and `cents` is still exactly `20000`.
 
 To try another prefetch limit, from 1 to 20, send the payments to `"http://127.0.0.1:8000/runs?prefetch=20"`. A higher limit finishes sooner, but a crash repeats more payments.
+
+Two more things to try during a run:
+
+- `POST /offline` makes the ledger reply `503` for 5 seconds, once per run. The worker tries each refused payment again 10 seconds later.
+- Adding `broken=true` to the `/runs` address includes a payment the ledger can't accept. It goes to `events.dead`, and the others carry on.
 
 Only one run can go at a time (`409` otherwise), and 50 are allowed in 24 hours (`429` after that). RabbitMQ keeps the daily count, in a queue called `demo.runs`, so restarting the app doesn't reset it.
 
@@ -201,7 +206,7 @@ The worker uses 5 unless `PREFETCH` says otherwise. A higher limit is faster onl
 uv run pytest
 ```
 
-Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200. The demo app has its own tests, for a run with a crash, both limits, and who may read its replies.
+Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200. The demo app has its own tests, for a crash, an offline ledger, a broken payment, both limits, and who may read its replies.
 
 To run only the fast tests, which need no Docker:
 

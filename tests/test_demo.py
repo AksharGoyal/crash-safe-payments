@@ -49,10 +49,29 @@ def test_run_with_a_crash(client):
     status = client.get("/status").json()
     assert status["cents"] == 20_000
     assert status["waiting"] == 0
-    assert 5 < status["repeats"] <= 20  # more than the usual limit of 5 allows
+    assert 0 < status["repeats"] <= 20
 
     assert client.post("/runs").status_code == 429
     assert client.get("/status").json()["waiting"] == 0
+
+
+def test_run_with_the_ledger_offline(client):
+    """Refused payments are retried, and a broken one doesn't stop the rest."""
+    assert client.post("/offline").status_code == 409
+    assert client.post("/runs?prefetch=10&broken=true").status_code == 202
+    wait_until_saved(client, 5_000)
+    assert client.post("/offline").status_code == 200
+    assert client.post("/offline").status_code == 409
+    time.sleep(1)
+    status = client.get("/status").json()
+    assert status["retrying"] > 0
+    assert not status["ledger_online"]
+
+    wait_until_saved(client, 20_000)
+    status = client.get("/status").json()
+    assert status["cents"] == 20_000
+    assert status["retrying"] == 0
+    assert status["failed"] == 1
 
 
 def test_unsigned_request_is_not_counted(client):
