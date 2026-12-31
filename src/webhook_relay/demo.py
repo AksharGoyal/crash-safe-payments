@@ -1,0 +1,74 @@
+"""The demo: send payments, crash the worker, and watch the balance."""
+
+import asyncio
+import os
+import subprocess
+import sys
+import uuid
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from http import HTTPStatus
+
+import aio_pika
+from fastapi import FastAPI, Request
+
+from webhook_relay import receiver
+from webhook_relay.broker import QUEUE_NAME, declare_queues
+
+PAYMENT = b'{"type": "payment.received", "data": {"customer": "Asha", "cents": 100}}'
+
+
+def start_worker(port: int) -> subprocess.Popen:
+    """Start the real worker as a separate process.
+
+    Preconditions:
+        - this app is listening on port
+        - RABBITMQ_URL and WEBHOOK_SECRET are set in the environment
+    """
+    env = os.environ | {"RECEIVER_URL": f"http://127.0.0.1:{port}/webhook"}
+    return subprocess.Popen([sys.executable, "-m", "webhook_relay.worker"], env=env)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    """Keep RabbitMQ and the ledger open, and stop the worker at the end.
+
+    Preconditions:
+        - RABBITMQ_URL and WEBHOOK_SECRET are set in the environment
+    """
+    app.state.worker = None
+    app.state.sent = 0
+    connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
+    async with connection, receiver.lifespan(receiver.app):
+        app.state.channel = await connection.channel()
+        await declare_queues(app.state.channel)
+        yield
+        if app.state.worker is not None:
+            app.state.worker.kill()
+            app.state.worker.wait()
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+async def publish_payment() -> None:
+    """Put one payment of $1 on the queue."""
+    message = aio_pika.Message(
+        PAYMENT,
+        message_id=str(uuid.uuid4()),
+        delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+    )
+    await app.state.channel.default_exchange.publish(message, routing_key=QUEUE_NAME)
+
+
+@app.post("/runs", status_code=HTTPStatus.ACCEPTED)
+async def send_payments(request: Request) -> dict[str, int]:
+    """Put 200 payments of $1 on the queue, and start the worker if needed."""
+    if app.state.worker is None:
+        app.state.worker = start_worker(request.scope["server"][1])
+    await asyncio.gather(*(publish_payment() for _ in range(200)))
+    app.state.sent += 200
+    return {"sent": app.state.sent}
+
+
+app.mount("/", receiver.app)

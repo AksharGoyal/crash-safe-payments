@@ -98,3 +98,21 @@ How the API answers, and how one process handles several things at once.
 - **`responses=` on a route** — tells FastAPI which other replies to list in the interactive docs. It doesn't change what the code returns. `{503: {}}` is enough: FastAPI fills in the standard name, "Service Unavailable".
   **Seen in:** the `503` on `POST /events` in `main.py`.
   **Read more:** [FastAPI: Additional responses](https://fastapi.tiangolo.com/advanced/additional-responses/)
+
+- **Mounting an app** — putting one FastAPI app inside another, so one program serves both. The demo mounts the payments receiver, so they share one address. FastAPI runs only the outer app's `lifespan`, so the demo starts the receiver's itself.
+  **Seen in:** `app.mount("/", receiver.app)` in `demo.py`.
+  **Read more:** [FastAPI: Sub applications](https://fastapi.tiangolo.com/advanced/sub-applications/)
+
+- **`asyncio.gather`** — runs many async calls at the same time and waits for them all. Publishing 200 payments together is much faster than waiting for RabbitMQ's reply to each one.
+  **Seen in:** `send_payments` in `demo.py`.
+  **Read more:** [Python: asyncio.gather](https://docs.python.org/3/library/asyncio-task.html#asyncio.gather)
+
+- **Why the receiver's address ends in `/webhook`** — it is where another system reports that something happened. `POST /payments` would suggest that calling it makes a payment, but the payment has already happened, and this only tells the receiver about it.
+  **Seen in:** `receiver.py`, and Stripe's own examples.
+  **Read more:** [Stripe: Webhooks](https://docs.stripe.com/webhooks)
+
+- **Three ports, three programs** — a port is like a flat number in a building. RabbitMQ takes messages on `5672`, its dashboard is on `15672`, and the FastAPI app is on `8000`. An HTTP request sent to `5672` reaches RabbitMQ, which doesn't understand it, so the delivery fails.
+  **Seen in:** `compose.yml`, and `RECEIVER_URL` in `demo.py`.
+
+- **Why the worker starts with the first run** — the worker has to be told which port the app is on. `lifespan` runs before the app takes requests and isn't told the port, but every request carries it, so the first `POST /runs` can pass it on.
+  **Seen in:** `request.scope["server"][1]` in `demo.py`.
