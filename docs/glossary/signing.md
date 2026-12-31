@@ -38,3 +38,6 @@ How the receiver can tell that an event really came from this service.
 - **`Depends`** — tells FastAPI to run another function before the route. If that function raises an error, the route never runs.
   **Seen in:** `Depends(check_signature)` in `receiver.py`.
   **Read more:** [FastAPI: Dependencies in route decorators](https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-in-path-operation-decorators/)
+
+- **How a signature is checked** — the receiver never unlocks or decodes the signature it was sent. It makes its own from the secret and the body that arrived, then compares the two. A changed body gives a different signature, so they don't match.
+  **Seen in:** the last two lines of `is_valid` in `signing.py`.

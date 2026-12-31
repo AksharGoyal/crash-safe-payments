@@ -76,3 +76,6 @@ How this project checks its own code.
 - **Deprecation warning** — a library saying "this still works, but will be removed later". It isn't a failure. The file path in the warning shows whose code has to change.
   **Seen in:** the end of a full test run. Those come from testcontainers, the library that starts RabbitMQ for the tests.
   **Read more:** [pytest: Capturing warnings](https://docs.pytest.org/en/stable/how-to/capture-warnings.html)
+
+- **Testing a refusal** — checking that something wrong is refused, not only that something right works. Check the result as well as the reply: a refused payment must also leave the balance unchanged.
+  **Seen in:** `test_changed_payment_is_refused` in `test_receiver.py`.

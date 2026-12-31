@@ -1,5 +1,6 @@
 import time
 from collections.abc import Iterator
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -40,3 +41,12 @@ def test_repeated_payment_counts_once(client: TestClient) -> None:
     assert second.status_code == 200
     assert second.json() == {"status": "repeat"}
     assert client.get("/balances/Asha").json() == {"cents": 1000}
+
+
+def test_changed_payment_is_refused(client: TestClient) -> None:
+    changed = PAYMENT.replace(b"1000", b"9000")
+
+    response = client.post("/webhook", content=changed, headers=signed_headers(PAYMENT))
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert client.get("/balances/Asha").json() == {"cents": 0}
