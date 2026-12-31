@@ -11,12 +11,14 @@ How an event waits in RabbitMQ and reaches the worker.
 
 - **Message broker** — a program that holds messages between the part that creates them and the part that processes them, like a post office. The API can answer at once even when the receiver is slow or the worker is stopped. RabbitMQ is the broker here.
   **Seen in:** the `rabbitmq` service in `compose.yml`.
+  **Read more:** [RabbitMQ: The AMQP model explained](https://www.rabbitmq.com/tutorials/amqp-concepts)
 
 - **Producer and consumer** — the producer puts messages in the queue; the consumer takes them out. They are separate processes, so either can stop without the other.
   **Seen in:** `main.py` (producer) and `worker.py` (consumer).
 
 - **Connection vs channel** — a connection is the network link to the broker, and is slow to open. A channel is a lightweight lane inside it where the work happens. Open one connection, keep it, and use channels on top.
   **Seen in:** `connect_robust(...)` followed by `connection.channel()` in both processes.
+  **Read more:** [RabbitMQ: Channels](https://www.rabbitmq.com/docs/channels)
 
 - **Default exchange and routing key** — in RabbitMQ you publish to an *exchange*, which decides which queue gets the message. The default exchange sends it to the queue whose name equals the routing key.
   **Seen in:** `default_exchange.publish(message, routing_key=QUEUE_NAME)` in `main.py`.
@@ -28,12 +30,14 @@ How an event waits in RabbitMQ and reaches the worker.
 
 - **Acknowledgement (ack)** — the consumer telling the broker "done, you can delete this". Send it **after** the work. An ack sent first would lose the message if the worker crashed before delivering it.
   **Seen in:** `message.ack()`, after the receiver's reply has been checked.
+  **Read more:** [RabbitMQ: Acknowledgements and confirms](https://www.rabbitmq.com/docs/confirms)
 
 - **Ready vs Unacked** — a *Ready* message is waiting in the queue. An *Unacked* one has been handed to a consumer that hasn't finished with it. If that consumer disconnects, its Unacked messages go back to Ready.
   **Seen in:** the queue's page at `http://localhost:15672`.
 
 - **Prefetch** — the most unacked messages one consumer may hold. It works as a sliding window: each ack frees a place, and the next message arrives. Too low leaves the worker waiting; too high lets one worker hoard messages others could take.
   **Seen in:** `set_qos(prefetch_count=5)`. With 7 events sent at once, 5 are delivered together and 2 wait in Ready.
+  **Read more:** [RabbitMQ: Consumer prefetch](https://www.rabbitmq.com/docs/consumer-prefetch)
 
 ## Surviving a broker restart
 
@@ -62,3 +66,4 @@ How an event waits in RabbitMQ and reaches the worker.
 
 - **Exclusive queue** — a queue only the connection that created it can use. RabbitMQ deletes it, with any messages left in it, when that connection closes. Good for tests, wrong for real events.
   **Seen in:** `declare_queue(exclusive=True)` in the `scripts/compare_...` files.
+  **Read more:** [RabbitMQ: Queues](https://www.rabbitmq.com/docs/queues)

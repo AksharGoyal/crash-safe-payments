@@ -3,6 +3,7 @@
 What happens to the events a worker is holding when it is told to stop.
 
 - **Signal** — a short message the operating system sends to a process. Most can be handled by the program; `SIGKILL` can't.
+  **Read more:** [Python: signal](https://docs.python.org/3/library/signal.html)
 
   | Signal | Sent by | Can the program react? |
   |---|---|---|
