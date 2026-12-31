@@ -79,3 +79,6 @@ How an event waits in RabbitMQ and reaches the worker.
 - **A queue as a daily limit** — each demo run puts one message in a queue that holds 50, and each message expires after a day. When the queue is full, no more runs are allowed. RabbitMQ keeps the count, so restarting the app doesn't reset it.
   **Seen in:** `use_daily_run` in `demo.py`.
   **Read more:** [RabbitMQ: Time-to-live and expiration](https://www.rabbitmq.com/docs/ttl)
+
+- **Polling in the demo page** — the page asks `/status` every half second, but only during a run. Polling is fine here: few people watch at once, a run lasts seconds, and half a second of delay doesn't matter. Between RabbitMQ and the worker we use push, because there the delay and the wasted requests would add up.
+  **Seen in:** `followRun` in the portfolio's `js/webhook-relay.js`.

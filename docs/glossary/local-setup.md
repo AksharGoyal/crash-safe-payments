@@ -56,3 +56,14 @@ Running RabbitMQ and the service on your own machine.
 - **RabbitMQ vs LavinMQ** — two different brokers that both speak AMQP, so the same client code can connect to either. They don't support exactly the same features, so test against the one you'll run. CloudAMQP hosts both: its free Little Lemur plan is RabbitMQ, and its free Loyal Lemming plan is LavinMQ.
   **Seen in:** choosing a plan for the hosted demo.
   **Read more:** [CloudAMQP: Plans](https://www.cloudamqp.com/plans.html)
+
+- **Secrets on a host** — the deploy tool doesn't upload the local settings file, so the host gets its settings separately. Typing a secret into a hidden prompt, or piping it from the program that made it, keeps it out of the terminal's history. A setting has to exist before the first deploy if the app needs it to start.
+  **Seen in:** `fastapi cloud env set --secret`.
+  **Read more:** [FastAPI: Deploy to FastAPI Cloud](https://fastapi.tiangolo.com/deployment/fastapicloud/)
+
+- **Flags on the deploy commands** — `--name` sets the app's name. `--link` saves the app's ID in this folder, so later commands know which app you mean. `--secret` hides a setting's value after it is saved. `--no-redeploy` saves a setting without deploying again. `--value-stdin` takes the value from the command before the `|`.
+  **Seen in:** `fastapi cloud apps create` and `fastapi cloud env set`.
+
+- **Replicas** — copies of your app that the host runs at the same time, adding more when it gets busy. Each copy has its own memory. The demo keeps its ledger in memory and starts its own worker, so it must run as a single copy, or two people could see different balances.
+  **Seen in:** the maximum of 1 replica set for the hosted demo.
+  **Read more:** [FastAPI Cloud: Autoscaling](https://fastapicloud.com/docs/advanced-features/autoscaling)
