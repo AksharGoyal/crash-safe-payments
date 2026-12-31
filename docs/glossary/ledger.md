@@ -25,3 +25,9 @@ The receiving side: it saves payments and works out balances. This part is still
 - **`COALESCE`** — returns the first value that isn't empty. The sum of no payments is empty (`NULL`), so `COALESCE(SUM(cents), 0)` turns it into 0.
 
 - **Check-then-save race** — two copies of an event both check "is it saved?", both see "no", and both save. Letting the database refuse the second copy leaves no gap between the check and the save.
+
+- **Replying 200 to a repeat** — the payment is already saved, so the receiver says "fine". An error such as 500 would make the worker retry an event that needs nothing more, and finally move it to `events.dead`.
+  **Seen in:** `receive` in `receiver.py`.
+
+- **`Literal`** — a type that allows only the listed values. The receiver accepts only `payment.received`, so an event of another type, such as a refund, can't be added to a balance by mistake.
+  **Seen in:** `PaymentEvent` in `receiver.py`.

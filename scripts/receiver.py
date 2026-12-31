@@ -1,4 +1,4 @@
-"""A stand-in receiver for trying the service locally."""
+"""A slow receiver for trying a graceful shutdown."""
 
 import asyncio
 from typing import Annotated, Any
