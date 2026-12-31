@@ -5,12 +5,12 @@ import os
 import subprocess
 import sys
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 
 import aio_pika
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 
 from webhook_relay import receiver
 from webhook_relay.broker import QUEUE_NAME, declare_queues
@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """
     app.state.worker = None
     app.state.sent = 0
+    app.state.received = 0
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     async with connection, receiver.lifespan(receiver.app):
         app.state.channel = await connection.channel()
@@ -49,6 +50,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def reply_late(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Count deliveries, and slow them down so that people can follow."""
+    response = await call_next(request)
+    if request.url.path == "/webhook":
+        app.state.received += 1
+        await asyncio.sleep(0.2)
+    return response
 
 
 async def publish_payment() -> None:
@@ -69,6 +82,19 @@ async def send_payments(request: Request) -> dict[str, int]:
     await asyncio.gather(*(publish_payment() for _ in range(200)))
     app.state.sent += 200
     return {"sent": app.state.sent}
+
+
+@app.post("/crash")
+async def crash_worker(request: Request) -> dict[str, int]:
+    """Kill the worker, wait two seconds, and start another one."""
+    worker = app.state.worker
+    if worker is None or worker.poll() is not None:
+        raise HTTPException(HTTPStatus.CONFLICT, "No worker is running.")
+    worker.kill()
+    exit_code = worker.wait()
+    await asyncio.sleep(2)
+    app.state.worker = start_worker(request.scope["server"][1])
+    return {"exit_code": exit_code}
 
 
 app.mount("/", receiver.app)

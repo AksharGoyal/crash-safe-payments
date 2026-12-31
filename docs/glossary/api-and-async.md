@@ -116,3 +116,15 @@ How the API answers, and how one process handles several things at once.
 
 - **Why the worker starts with the first run** — the worker has to be told which port the app is on. `lifespan` runs before the app takes requests and isn't told the port, but every request carries it, so the first `POST /runs` can pass it on.
   **Seen in:** `request.scope["server"][1]` in `demo.py`.
+
+- **Middleware** — code that runs around every request, like a receptionist everyone passes on the way in and out. `call_next(request)` lets the request through and gives back the reply. The demo uses it to count deliveries and to hold each reply for 0.2 seconds.
+  **Seen in:** `reply_late` in `demo.py`.
+  **Read more:** [FastAPI: Middleware](https://fastapi.tiangolo.com/tutorial/middleware/)
+
+- **`poll()`, `kill()` and `wait()` on a process** — `poll()` only asks "has it stopped?", `kill()` stops it, and `wait()` stands still until it has stopped. Calling `wait()` on a process nobody stopped waits forever, and in an async app that freezes every request.
+  **Seen in:** `crash_worker` in `demo.py`.
+  **Read more:** [Python: Popen objects](https://docs.python.org/3/library/subprocess.html#popen-objects)
+
+- **`request.scope`** — a dictionary of raw facts about a request, which the web server passes to FastAPI. `scope["server"]` is a pair, such as `("127.0.0.1", 8000)`, so `scope["server"][1]` is the port. You rarely need it; it is something to look up, not to remember.
+  **Seen in:** `send_payments` and `crash_worker` in `demo.py`.
+  **Read more:** [ASGI: HTTP connection scope](https://asgi.readthedocs.io/en/latest/specs/www.html)
