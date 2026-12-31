@@ -123,6 +123,32 @@ uv run python -c "import base64, secrets; print('whsec_' + base64.b64encode(secr
 
 RabbitMQ creates the login only when its volume is empty. To change it later, recreate the volume with `docker compose down -v`, which also deletes any waiting events.
 
+## Try a crash
+
+`demo.py` sends 200 made-up payments of $1 and kills the worker while it is delivering them. It contains the receiver and starts the worker itself, so stop any other worker first.
+
+It removes any events waiting in the queues when it starts, so don't point it at a RabbitMQ that holds events you need.
+
+```bash
+LEDGER_PATH=:memory: uv run --env-file .env fastapi dev src/webhook_relay/demo.py
+```
+
+In a second terminal, send the payments and crash the worker about two seconds later:
+
+```bash
+curl -X POST http://127.0.0.1:8000/runs && sleep 2 && curl -X POST http://127.0.0.1:8000/crash
+```
+
+About ten seconds later, look at the result:
+
+```bash
+curl http://127.0.0.1:8000/status
+```
+
+`repeats` counts the payments that were delivered twice, and `cents` is still exactly `20000`.
+
+Only one run can go at a time (`409` otherwise), and 50 are allowed in 24 hours (`429` after that). RabbitMQ keeps the daily count, in a queue called `demo.runs`, so restarting the app doesn't reset it.
+
 ## Try a graceful shutdown
 
 The payments receiver replies too quickly to see this. Stop it, and start one that takes 5 seconds to reply:
@@ -168,7 +194,7 @@ The worker uses 5. A higher limit is faster only while the receiver can handle t
 uv run pytest
 ```
 
-Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200.
+Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200. The demo app has its own tests, for a run with a crash, both limits, and who may read its replies.
 
 To run only the fast tests, which need no Docker:
 

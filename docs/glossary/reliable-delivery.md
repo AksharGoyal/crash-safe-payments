@@ -71,3 +71,6 @@ What can go wrong on the way to the receiver, and what the service promises.
 - **Dead-letter queue** — where an event goes when retrying won't help, such as after a `422` or the last attempt. A person can inspect it there and send it again.
 
 - **Most repeats after a crash** — the prefetch limit. RabbitMQ sends back only the events the worker hadn't acked, and it never holds more than that limit. With a prefetch of 5, one crash repeats at most 5 events.
+
+- **Deliveries vs payments saved** — deliveries count every request that arrives, repeats included; payments saved counts each payment once. After a crash the first number is higher, and the difference is the repeats. To know how much work is left, count what was saved: sent minus deliveries would reach zero too early.
+  **Seen in:** `show_status` in `demo.py`.

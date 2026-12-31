@@ -98,3 +98,40 @@ How the API answers, and how one process handles several things at once.
 - **`responses=` on a route** — tells FastAPI which other replies to list in the interactive docs. It doesn't change what the code returns. `{503: {}}` is enough: FastAPI fills in the standard name, "Service Unavailable".
   **Seen in:** the `503` on `POST /events` in `main.py`.
   **Read more:** [FastAPI: Additional responses](https://fastapi.tiangolo.com/advanced/additional-responses/)
+
+- **Mounting an app** — putting one FastAPI app inside another, so one program serves both. The demo mounts the payments receiver, so they share one address. FastAPI runs only the outer app's `lifespan`, so the demo starts the receiver's itself.
+  **Seen in:** `app.mount("/", receiver.app)` in `demo.py`.
+  **Read more:** [FastAPI: Sub applications](https://fastapi.tiangolo.com/advanced/sub-applications/)
+
+- **`asyncio.gather`** — runs many async calls at the same time and waits for them all. Publishing 200 payments together is much faster than waiting for RabbitMQ's reply to each one.
+  **Seen in:** `send_payments` in `demo.py`.
+  **Read more:** [Python: asyncio.gather](https://docs.python.org/3/library/asyncio-task.html#asyncio.gather)
+
+- **Why the receiver's address ends in `/webhook`** — it is where another system reports that something happened. `POST /payments` would suggest that calling it makes a payment, but the payment has already happened, and this only tells the receiver about it.
+  **Seen in:** `receiver.py`, and Stripe's own examples.
+  **Read more:** [Stripe: Webhooks](https://docs.stripe.com/webhooks)
+
+- **Three ports, three programs** — a port is like a flat number in a building. RabbitMQ takes messages on `5672`, its dashboard is on `15672`, and the FastAPI app is on `8000`. An HTTP request sent to `5672` reaches RabbitMQ, which doesn't understand it, so the delivery fails.
+  **Seen in:** `compose.yml`, and `RECEIVER_URL` in `demo.py`.
+
+- **Why the worker starts with the first run** — the worker has to be told which port the app is on. `lifespan` runs before the app takes requests and isn't told the port, but every request carries it, so the first `POST /runs` can pass it on.
+  **Seen in:** `request.scope["server"][1]` in `demo.py`.
+
+- **Middleware** — code that runs around every request, like a receptionist everyone passes on the way in and out. `call_next(request)` lets the request through and gives back the reply. The demo uses it to count deliveries and to hold each reply for 0.2 seconds.
+  **Seen in:** `reply_late` in `demo.py`.
+  **Read more:** [FastAPI: Middleware](https://fastapi.tiangolo.com/tutorial/middleware/)
+
+- **`poll()`, `kill()` and `wait()` on a process** — `poll()` only asks "has it stopped?" and answers straight away: `None` means it is still running, and a number is its exit code (`-9` after `kill()`). `kill()` stops it, and `wait()` stands still until it has stopped. Calling `wait()` on a process nobody stopped waits forever, and in an async app that freezes every request.
+  **Seen in:** `crash_worker` in `demo.py`.
+  **Read more:** [Python: Popen objects](https://docs.python.org/3/library/subprocess.html#popen-objects)
+
+- **`request.scope`** — a dictionary of raw facts about a request, which the web server passes to FastAPI. `scope["server"]` is a pair, such as `("127.0.0.1", 8000)`, so `scope["server"][1]` is the port. You rarely need it; it is something to look up, not to remember.
+  **Seen in:** `send_payments` and `crash_worker` in `demo.py`.
+  **Read more:** [ASGI: HTTP connection scope](https://asgi.readthedocs.io/en/latest/specs/www.html)
+
+- **`409` vs `429` vs `503`** — three ways to say "not now". `409`: the request clashes with what is going on, such as a run that hasn't finished. `429`: too many requests have been made, so wait. `503`: the service itself has a problem, or is overloaded.
+  **Seen in:** `409` from `/runs` and `/crash` in `demo.py`; `503` from `POST /events` while RabbitMQ is down.
+  **Read more:** [MDN: 409](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/409), [MDN: 429](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429)
+
+- **Claim before you `await`** — in an async app, other requests can run at every `await`. If a function checks something, awaits, and only then records it, a second request can pass the same check in between. Recording it before the first `await` closes that gap within one process. If a later step then fails, undo the claim, or the app will wait forever for work that never started.
+  **Seen in:** `send_payments` in `demo.py` adds to `sent` before publishing.

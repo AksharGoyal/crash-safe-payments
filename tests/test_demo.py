@@ -1,0 +1,71 @@
+import threading
+import time
+
+import httpx
+import pytest
+import uvicorn
+
+from webhook_relay import demo
+
+
+@pytest.fixture
+def client(rabbitmq_url, monkeypatch):
+    """Run the demo app, allowing one run a day, and return a client for it."""
+    monkeypatch.setenv("RABBITMQ_URL", rabbitmq_url)
+    monkeypatch.setenv("LEDGER_PATH", ":memory:")
+    monkeypatch.setenv("WEBHOOK_SECRET", "whsec_" + "a" * 32)
+    monkeypatch.setattr(demo, "RUNS_PER_DAY", 1)
+
+    server = uvicorn.Server(uvicorn.Config(demo.app, port=0, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        assert thread.is_alive(), "The demo app did not start."
+        time.sleep(0.01)
+    port = server.servers[0].sockets[0].getsockname()[1]
+    with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as client:
+        yield client
+    server.should_exit = True
+    thread.join()
+
+
+def wait_until_saved(client: httpx.Client, cents: int) -> None:
+    deadline = time.monotonic() + 30
+    while client.get("/status").json()["cents"] < cents:
+        assert time.monotonic() < deadline, "The payments took too long."
+        time.sleep(0.1)
+
+
+def test_run_with_a_crash(client):
+    """A crash causes repeats but no wrong balance, and both limits hold."""
+    assert client.post("/runs").status_code == 202
+    assert client.post("/runs").status_code == 409
+
+    wait_until_saved(client, 5_000)
+    assert client.post("/crash").json() == {"exit_code": -9}
+    wait_until_saved(client, 20_000)
+
+    status = client.get("/status").json()
+    assert status["cents"] == 20_000
+    assert status["waiting"] == 0
+    assert status["repeats"] > 0
+
+    assert client.post("/runs").status_code == 429
+    assert client.get("/status").json()["waiting"] == 0
+
+
+def test_unsigned_request_is_not_counted(client):
+    """A request without a valid signature doesn't show up as a repeat."""
+    headers = {"webhook-id": "a", "webhook-timestamp": "1", "webhook-signature": "v1,x"}
+    reply = client.post("/webhook", headers=headers, content=b"{}")
+    assert reply.status_code == 401
+    assert client.get("/status").json()["repeats"] == 0
+
+
+def test_only_the_portfolio_can_read_replies(client):
+    """Browsers let the portfolio page read a reply, but no other site."""
+    allowed = "access-control-allow-origin"
+    reply = client.get("/status", headers={"origin": demo.WEB_ORIGIN})
+    assert reply.headers[allowed] == demo.WEB_ORIGIN
+    reply = client.get("/status", headers={"origin": "https://example.com"})
+    assert allowed not in reply.headers

@@ -85,3 +85,6 @@ How this project checks its own code.
 
 - **Stop politely before reading the result** — the second worker is stopped with `terminate()`, so it finishes the payments it holds. Reading the balance earlier could miss a repeat that is still on its way.
   **Seen in:** the end of `test_balance_after_crash.py`.
+
+- **RabbitMQ in CI** — GitHub's Linux machines come with Docker, so the tests start their own temporary RabbitMQ there, just as they do on a laptop. The workflow needs no RabbitMQ setup, and the tests use made-up passwords and secrets.
+  **Seen in:** the `rabbitmq_url` fixture in `conftest.py`, and `uv run pytest` in `checks.yml`.
