@@ -94,3 +94,7 @@ How the API answers, and how one process handles several things at once.
 
 - **Module docstring** — a string at the top of a file that says what the file is for. Most useful on scripts, which people open without knowing the project.
   **Seen in:** the first line of `scripts/compare_polling_and_push.py`.
+
+- **`responses=` on a route** — tells FastAPI which other replies to list in the interactive docs. It doesn't change what the code returns. `{503: {}}` is enough: FastAPI fills in the standard name, "Service Unavailable".
+  **Seen in:** the `503` on `POST /events` in `main.py`.
+  **Read more:** [FastAPI: Additional responses](https://fastapi.tiangolo.com/advanced/additional-responses/)

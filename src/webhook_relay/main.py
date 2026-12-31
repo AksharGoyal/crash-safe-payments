@@ -4,6 +4,7 @@ import os
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from typing import Any
 
 import aio_pika
@@ -39,12 +40,8 @@ app = FastAPI(lifespan=lifespan)
 
 @app.post(
     "/events",
-    status_code=202,
-    responses={
-        503: {
-            "description": "Could not accept the event right now. Please try again later."
-        }
-    },
+    status_code=HTTPStatus.ACCEPTED,
+    responses={HTTPStatus.SERVICE_UNAVAILABLE: {}},
 )
 async def accept_event(event: Event) -> dict[str, uuid.UUID]:
     """Accept an event for delivery and return its ID.
@@ -64,7 +61,7 @@ async def accept_event(event: Event) -> dict[str, uuid.UUID]:
         )
     except (AMQPError, ChannelInvalidStateError) as exc:
         raise HTTPException(
-            status_code=503,
+            status_code=HTTPStatus.SERVICE_UNAVAILABLE,
             detail="Could not accept the event right now. Please try again later.",
         ) from exc
     return {"id": event_id}
