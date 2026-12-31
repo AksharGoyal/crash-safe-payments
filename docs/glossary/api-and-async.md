@@ -121,7 +121,7 @@ How the API answers, and how one process handles several things at once.
   **Seen in:** `reply_late` in `demo.py`.
   **Read more:** [FastAPI: Middleware](https://fastapi.tiangolo.com/tutorial/middleware/)
 
-- **`poll()`, `kill()` and `wait()` on a process** — `poll()` only asks "has it stopped?", `kill()` stops it, and `wait()` stands still until it has stopped. Calling `wait()` on a process nobody stopped waits forever, and in an async app that freezes every request.
+- **`poll()`, `kill()` and `wait()` on a process** — `poll()` only asks "has it stopped?" and answers straight away: `None` means it is still running, and a number is its exit code (`-9` after `kill()`). `kill()` stops it, and `wait()` stands still until it has stopped. Calling `wait()` on a process nobody stopped waits forever, and in an async app that freezes every request.
   **Seen in:** `crash_worker` in `demo.py`.
   **Read more:** [Python: Popen objects](https://docs.python.org/3/library/subprocess.html#popen-objects)
 

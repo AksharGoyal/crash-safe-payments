@@ -10,10 +10,17 @@ from contextlib import asynccontextmanager
 from http import HTTPStatus
 
 import aio_pika
+from aio_pika.abc import AbstractChannel
 from fastapi import FastAPI, HTTPException, Request, Response
 
 from webhook_relay import receiver
-from webhook_relay.broker import QUEUE_NAME, declare_queues
+from webhook_relay.broker import (
+    QUEUE_NAME,
+    RETRY_DELAYS,
+    declare_queues,
+    wait_queue_name,
+)
+from webhook_relay.ledger import balance
 
 PAYMENT = b'{"type": "payment.received", "data": {"customer": "Asha", "cents": 100}}'
 
@@ -27,6 +34,14 @@ def start_worker(port: int) -> subprocess.Popen:
     """
     env = os.environ | {"RECEIVER_URL": f"http://127.0.0.1:{port}/webhook"}
     return subprocess.Popen([sys.executable, "-m", "webhook_relay.worker"], env=env)
+
+
+async def clear_queues(channel: AbstractChannel) -> None:
+    """Remove payments left over from before the app restarted."""
+    wait_queues = [wait_queue_name(delay) for delay in RETRY_DELAYS]
+    for name in [QUEUE_NAME, *wait_queues]:
+        queue = await channel.get_queue(name)
+        await queue.purge()
 
 
 @asynccontextmanager
@@ -43,6 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     async with connection, receiver.lifespan(receiver.app):
         app.state.channel = await connection.channel()
         await declare_queues(app.state.channel)
+        await clear_queues(app.state.channel)
         yield
         if app.state.worker is not None:
             app.state.worker.kill()
@@ -95,6 +111,21 @@ async def crash_worker(request: Request) -> dict[str, int]:
     await asyncio.sleep(2)
     app.state.worker = start_worker(request.scope["server"][1])
     return {"exit_code": exit_code}
+
+
+@app.get("/status")
+async def show_status() -> dict[str, int | bool]:
+    """Return the numbers the page shows."""
+    cents = balance(receiver.app.state.db, "Asha")
+    saved = cents // 100
+    worker = app.state.worker
+    return {
+        "sent": app.state.sent,
+        "waiting": max(0, app.state.sent - saved),
+        "repeats": max(0, app.state.received - saved),
+        "cents": cents,
+        "worker_running": worker is not None and worker.poll() is None,
+    }
 
 
 app.mount("/", receiver.app)

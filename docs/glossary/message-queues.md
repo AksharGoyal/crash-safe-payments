@@ -67,3 +67,7 @@ How an event waits in RabbitMQ and reaches the worker.
 - **Exclusive queue** — a queue only the connection that created it can use. RabbitMQ deletes it, with any messages left in it, when that connection closes. Good for tests, wrong for real events.
   **Seen in:** `declare_queue(exclusive=True)` in the `scripts/compare_...` files.
   **Read more:** [RabbitMQ: Queues](https://www.rabbitmq.com/docs/queues)
+
+- **Purging a queue** — deleting every message that is waiting in it. The demo does this when it starts, because its ledger is empty again but RabbitMQ still has payments from before. A real service should never do this: those messages are work that still has to be done.
+  **Seen in:** `clear_queues` in `demo.py`.
+  **Read more:** [RabbitMQ: Queues](https://www.rabbitmq.com/docs/queues)
