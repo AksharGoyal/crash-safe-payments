@@ -29,3 +29,6 @@ What happens to the events a worker is holding when it is told to stop.
 
 - **Graceful shutdown vs graceful degradation** — *shutdown* is about leaving cleanly. *Degradation* is about staying up with reduced service when something else is broken.
   **Seen in:** the worker finishing its deliveries (shutdown); the API answering `503` while RabbitMQ is down (degradation).
+
+- **Slow receiver** — a receiver that waits 5 seconds before replying. It gives you time to stop the worker while it is still holding events.
+  **Seen in:** `scripts/slow_receiver.py`, used in the README's graceful shutdown steps.

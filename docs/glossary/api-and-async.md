@@ -80,7 +80,7 @@ How the API answers, and how one process handles several things at once.
   **Seen in:** `asyncio.current_task()` at the start of `handle`.
 
 - **`nonlocal`** — lets an inner function change a variable that belongs to the function around it. Without it, `done += 1` would try to create a new variable and fail.
-  **Seen in:** the counter in `scripts/compare_prefetch.py`.
+  **Seen in:** the counter in `scripts/compare_prefetch_limits.py`.
 
 - **`asyncio.Event`** — a flag that starts off. Code can wait for it, and something else switches it on.
   **Seen in:** `stop = asyncio.Event()` in `worker.py`, switched on by a signal.
@@ -92,4 +92,4 @@ How the API answers, and how one process handles several things at once.
   **Seen in:** `in_flight.discard` in `worker.py`.
 
 - **Module docstring** — a string at the top of a file that says what the file is for. Most useful on scripts, which people open without knowing the project.
-  **Seen in:** the first line of `scripts/compare_delivery.py`.
+  **Seen in:** the first line of `scripts/compare_polling_and_push.py`.

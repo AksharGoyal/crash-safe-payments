@@ -120,7 +120,7 @@ RabbitMQ creates the login only when its volume is empty. To change it later, re
 The payments receiver replies too quickly to see this. Stop it, and start one that takes 5 seconds to reply:
 
 ```bash
-uv run fastapi dev scripts/receiver.py --port 9000
+uv run fastapi dev scripts/slow_receiver.py --port 9000
 ```
 
 Send several events at once, then press Ctrl+C in the worker's terminal before the first `delivered` line:
@@ -133,7 +133,7 @@ The worker logs `Stopping...`, finishes the 5 events it holds, and exits. The ot
 
 ## Why push instead of polling
 
-A polling worker asks for an event, and sleeps for a second when there is none. This worker uses push: RabbitMQ sends each event as soon as it arrives. `scripts/compare_delivery.py` sends 200 events at random moments and measures how long each waits before a worker gets it:
+A polling worker asks for an event, and sleeps for a second when there is none. This worker uses push: RabbitMQ sends each event as soon as it arrives. `scripts/compare_polling_and_push.py` sends 200 events at random moments and measures how long each waits before a worker gets it:
 
 | Worker | p50 | p95 | p99 |
 | --- | --- | --- | --- |
@@ -144,7 +144,7 @@ These are from one run on one computer, with RabbitMQ on the same machine. With 
 
 ## What the prefetch limit does
 
-The prefetch limit is how many unfinished events a worker may hold at once. `scripts/compare_prefetch.py` times one worker on 200 events, with a 100 ms pause standing in for the receiver's reply:
+The prefetch limit is how many unfinished events a worker may hold at once. `scripts/compare_prefetch_limits.py` times one worker on 200 events, with a 100 ms pause standing in for the receiver's reply:
 
 | Prefetch | Time | Events per second |
 | --- | --- | --- |
