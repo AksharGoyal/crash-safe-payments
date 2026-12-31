@@ -74,3 +74,10 @@ What can go wrong on the way to the receiver, and what the service promises.
 
 - **Deliveries vs payments saved** — deliveries count every request that arrives, repeats included; payments saved counts each payment once. After a crash the first number is higher, and the difference is the repeats. To know how much work is left, count what was saved: sent minus deliveries would reach zero too early.
   **Seen in:** `show_status` in `demo.py`.
+
+- **`503` vs `422` from a receiver** — `503` means "I can't take this right now", so the worker tries again later. `422` means "this will never be valid", so trying again is pointless, and the event goes to `events.dead` straight away.
+  **Seen in:** the demo's offline button (`503`) and its broken payment (`422`).
+
+- **Poison message** — a message that fails every time. If it were put back on the queue, it would come round forever and could hold up the others. Setting it aside in a dead-letter queue lets the rest carry on.
+  **Seen in:** `broken=true` on `POST /runs` in `demo.py`.
+  **Read more:** [RabbitMQ: Dead letter exchanges](https://www.rabbitmq.com/docs/dlx)

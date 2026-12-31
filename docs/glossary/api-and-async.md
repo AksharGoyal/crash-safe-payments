@@ -135,3 +135,7 @@ How the API answers, and how one process handles several things at once.
 
 - **Claim before you `await`** — in an async app, other requests can run at every `await`. If a function checks something, awaits, and only then records it, a second request can pass the same check in between. Recording it before the first `await` closes that gap within one process. If a later step then fails, undo the claim, or the app will wait forever for work that never started.
   **Seen in:** `send_payments` in `demo.py` adds to `sent` before publishing.
+
+- **`Annotated[int, Query(ge=1, le=20)]`** — a whole number taken from the address, as in `/runs?prefetch=10`, with rules attached. `ge` means "greater than or equal" and `le` "less than or equal". FastAPI checks them before the function runs, and replies `422` if they are broken.
+  **Seen in:** the prefetch limit on `POST /runs` in `demo.py`.
+  **Read more:** [FastAPI: Query parameters and validations](https://fastapi.tiangolo.com/tutorial/query-params-str-validations/)
