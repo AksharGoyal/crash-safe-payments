@@ -27,3 +27,6 @@ How the receiver can tell that an event really came from this service. This part
 - **`compare_digest`** — compares two values without giving away how much of a wrong guess was right. A plain `==` can stop at the first difference, and that tiny time gap could help someone guess the signature.
   **Seen in:** the last line of `is_valid`.
   **Read more:** [Python: hmac.compare_digest](https://docs.python.org/3/library/hmac.html#hmac.compare_digest)
+
+- **New signature for each try** — the receiver refuses a time more than 5 minutes old, so a saved signature would be too old by a later retry. The worker makes a new time and signature for each try, and only the event ID stays the same.
+  **Seen in:** the top of `deliver` in `worker.py`.

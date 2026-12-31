@@ -76,7 +76,11 @@ def receiver_url(received, replies, reply_time):
 @pytest.fixture
 def start_worker(rabbitmq_url, receiver_url):
     """Return a function that starts a worker; stop them all afterwards."""
-    env = os.environ | {"RABBITMQ_URL": rabbitmq_url, "RECEIVER_URL": receiver_url}
+    env = os.environ | {
+        "RABBITMQ_URL": rabbitmq_url,
+        "RECEIVER_URL": receiver_url,
+        "WEBHOOK_SECRET": "whsec_" + "a" * 32,
+    }
     workers = []
 
     def start() -> subprocess.Popen:

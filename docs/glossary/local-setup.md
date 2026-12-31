@@ -31,6 +31,7 @@ Running RabbitMQ and the service on your own machine.
 
 - **Environment variables and `.env`** — settings kept outside the code, so passwords stay out of git. `.env` holds your own values and is ignored by git; `.env.example` is the committed template.
   **Seen in:** `uv run --env-file .env ...`.
+  **Read more:** [The Twelve-Factor App: Config](https://12factor.net/config)
 
 - **The shell wins over `.env`** — a variable already exported in your terminal beats the one in the file. If a changed value seems to be ignored, run `unset NAME` and try again.
   **Seen in:** an old exported `RABBITMQ_URL` causing `ACCESS_REFUSED` after the login was changed.

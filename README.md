@@ -17,7 +17,7 @@ flowchart LR
 
 1. The API gives the event an ID, publishes it to a durable queue, and answers `202` once RabbitMQ confirms it has the event.
 2. RabbitMQ pushes events to the worker, which holds at most 5 unfinished ones at a time.
-3. The worker sends each event to the receiver. On a `2xx` reply it tells RabbitMQ the event is done.
+3. The worker signs each event and sends it to the receiver. On a `2xx` reply it tells RabbitMQ the event is done.
 
 The receiver included here records payments. It saves each one in a SQLite file, with the event ID as the primary key, so an event that arrives twice is counted once.
 
@@ -111,7 +111,14 @@ To watch the queue, open `http://localhost:15672` and sign in with your RabbitMQ
 | `RABBITMQ_USER`, `RABBITMQ_PASS` | The login RabbitMQ creates on its first start |
 | `RABBITMQ_URL` | `amqp://USER:PASS@localhost:5672/`, with the same login |
 | `RECEIVER_URL` | Where events are delivered, such as `http://localhost:9000/webhook` |
+| `WEBHOOK_SECRET` | `whsec_` followed by random base64 text, used to sign events. The worker won't start without it |
 | `LEDGER_PATH` | Optional. The file the receiver saves payments in, `ledger.db` by default |
+
+To make a random secret:
+
+```bash
+uv run python -c "import base64, secrets; print('whsec_' + base64.b64encode(secrets.token_bytes(24)).decode())"
+```
 
 RabbitMQ creates the login only when its volume is empty. To change it later, recreate the volume with `docker compose down -v`, which also deletes any waiting events.
 
