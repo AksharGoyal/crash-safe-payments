@@ -27,14 +27,14 @@ def rabbitmq_url():
 def publish(rabbitmq_url):
     """Return a function that puts one event on the queue."""
 
-    async def send(event_id: str) -> None:
+    async def send(event_id: str, body: bytes) -> None:
         async with await aio_pika.connect(rabbitmq_url) as connection:
             channel = await connection.channel()
             await channel.declare_queue(QUEUE_NAME, durable=True)
-            message = aio_pika.Message(b"{}", message_id=event_id)
+            message = aio_pika.Message(body, message_id=event_id)
             await channel.default_exchange.publish(message, QUEUE_NAME)
 
-    return lambda event_id: asyncio.run(send(event_id))
+    return lambda event_id, body=b"{}": asyncio.run(send(event_id, body))
 
 
 @pytest.fixture

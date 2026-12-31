@@ -79,3 +79,9 @@ How this project checks its own code.
 
 - **Testing a refusal** — checking that something wrong is refused, not only that something right works. Check the result as well as the reply: a refused payment must also leave the balance unchanged.
   **Seen in:** `test_changed_payment_is_refused` in `test_receiver.py`.
+
+- **Proving the test reached the hard case** — a crash test is only useful if the crash caused a repeat. So it also checks that more than 200 requests arrived. Without that, it could pass on a run where nothing went wrong.
+  **Seen in:** `assert len(arrived) > len(sent)` in `test_balance_after_crash.py`.
+
+- **Stop politely before reading the result** — the second worker is stopped with `terminate()`, so it finishes the payments it holds. Reading the balance earlier could miss a repeat that is still on its way.
+  **Seen in:** the end of `test_balance_after_crash.py`.

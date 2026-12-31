@@ -168,12 +168,12 @@ The worker uses 5. A higher limit is faster only while the receiver can handle t
 uv run pytest
 ```
 
-Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice.
+Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200.
 
 To run only the fast tests, which need no Docker:
 
 ```bash
-uv run pytest tests/test_deliver.py
+uv run pytest src tests/test_deliver.py tests/test_handle.py tests/test_receiver.py
 ```
 
 ## Contributing
