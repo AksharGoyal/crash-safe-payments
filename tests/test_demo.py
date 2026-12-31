@@ -10,11 +10,11 @@ from webhook_relay import demo
 
 @pytest.fixture
 def client(rabbitmq_url, monkeypatch):
-    """Run the demo app, allowing one run a day, and return a client for it."""
+    """Run the demo app, allowing 200 payments a day, and return a client for it."""
     monkeypatch.setenv("RABBITMQ_URL", rabbitmq_url)
     monkeypatch.setenv("LEDGER_PATH", ":memory:")
     monkeypatch.setenv("WEBHOOK_SECRET", "whsec_" + "a" * 32)
-    monkeypatch.setattr(demo, "RUNS_PER_DAY", 1)
+    monkeypatch.setattr(demo, "PAYMENTS_PER_DAY", 200)
 
     server = uvicorn.Server(uvicorn.Config(demo.app, port=0, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -30,7 +30,7 @@ def client(rabbitmq_url, monkeypatch):
 
 
 def wait_until_saved(client: httpx.Client, cents: int) -> None:
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 45
     while client.get("/status").json()["cents"] < cents:
         assert time.monotonic() < deadline, "The payments took too long."
         time.sleep(0.1)
@@ -39,6 +39,7 @@ def wait_until_saved(client: httpx.Client, cents: int) -> None:
 def test_run_with_a_crash(client):
     """A crash causes repeats but no wrong balance, and both limits hold."""
     assert client.post("/runs?prefetch=21").status_code == 422
+    assert client.post("/runs?count=1001").status_code == 422
     assert client.post("/runs?prefetch=20").status_code == 202
     assert client.post("/runs").status_code == 409
 
@@ -72,6 +73,22 @@ def test_run_with_the_ledger_offline(client):
     assert status["cents"] == 20_000
     assert status["retrying"] == 0
     assert status["failed"] == 1
+
+
+def test_pull_makes_payments_wait_longer_than_push(client):
+    """Pulling once a second is slower than push, and often finds nothing."""
+    results = []
+    for pull in ("true", "false"):
+        assert client.post(f"/comparisons?pull={pull}").status_code == 202
+        assert client.post("/comparisons").status_code == 409
+        wait_until_saved(client, 4_000 * (len(results) + 1))
+        results.append(client.get("/status").json())
+    pulled, pushed = results
+    assert pulled["empty_asks"] > 0
+    assert pushed["empty_asks"] == 0
+    assert pushed["typical_wait_ms"] < 100 < pulled["typical_wait_ms"]
+    assert pushed["cents"] == 8_000
+    assert pushed["repeats"] == 0
 
 
 def test_unsigned_request_is_not_counted(client):

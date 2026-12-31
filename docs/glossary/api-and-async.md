@@ -118,7 +118,7 @@ How the API answers, and how one process handles several things at once.
   **Seen in:** `request.scope["server"][1]` in `demo.py`.
 
 - **Middleware** — code that runs around every request, like a receptionist everyone passes on the way in and out. `call_next(request)` lets the request through and gives back the reply. The demo uses it to count deliveries and to hold each reply for 0.2 seconds.
-  **Seen in:** `reply_late` in `demo.py`.
+  **Seen in:** `handle_delivery` in `demo.py`.
   **Read more:** [FastAPI: Middleware](https://fastapi.tiangolo.com/tutorial/middleware/)
 
 - **`poll()`, `kill()` and `wait()` on a process** — `poll()` only asks "has it stopped?" and answers straight away: `None` means it is still running, and a number is its exit code (`-9` after `kill()`). `kill()` stops it, and `wait()` stands still until it has stopped. Calling `wait()` on a process nobody stopped waits forever, and in an async app that freezes every request.
@@ -139,3 +139,10 @@ How the API answers, and how one process handles several things at once.
 - **`Annotated[int, Query(ge=1, le=20)]`** — a whole number taken from the address, as in `/runs?prefetch=10`, with rules attached. `ge` means "greater than or equal" and `le` "less than or equal". FastAPI checks them before the function runs, and replies `422` if they are broken.
   **Seen in:** the prefetch limit on `POST /runs` in `demo.py`.
   **Read more:** [FastAPI: Query parameters and validations](https://fastapi.tiangolo.com/tutorial/query-params-str-validations/)
+
+- **`asyncio.create_task`** — starts a coroutine in the background, so the endpoint can reply at once. The demo uses it to send 40 payments over 20 seconds while the page is already asking for the status.
+  **Seen in:** `compare` in `demo.py`.
+  **Read more:** [Python docs: Creating tasks](https://docs.python.org/3/library/asyncio-task.html#creating-tasks)
+
+- **`asyncio.timeout`** — stops the code inside it, with a `TimeoutError`, if it takes too long. Without one, a worker that never starts would keep the demo busy forever.
+  **Seen in:** `trickle` in `demo.py`.
