@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import signal
+import time
 from functools import partial
 
 import aio_pika
@@ -17,13 +18,14 @@ from webhook_relay.broker import (
     wait_queue_name,
 )
 from webhook_relay.outcome import Outcome, classify
+from webhook_relay.signing import sign
 
 logger = logging.getLogger(__name__)
 in_flight: set[asyncio.Task] = set()
 
 
 async def deliver(
-    client: httpx.AsyncClient, url: str, event_id: str, body: bytes
+    client: httpx.AsyncClient, url: str, secret: str, event_id: str, body: bytes
 ) -> Outcome:
     """Return what to do with an event after trying to deliver it.
 
@@ -33,11 +35,17 @@ async def deliver(
         - client is open
         - url is a full HTTP address
     """
+    timestamp = int(time.time())
     try:
         response = await client.post(
             url,
             content=body,
-            headers={"webhook-id": event_id, "content-type": "application/json"},
+            headers={
+                "content-type": "application/json",
+                "webhook-id": event_id,
+                "webhook-timestamp": str(timestamp),
+                "webhook-signature": sign(secret, event_id, timestamp, body),
+            },
         )
     except httpx.RequestError as exc:
         logger.warning("failed %s %r", event_id, exc)
@@ -76,6 +84,7 @@ async def handle(
     channel: AbstractChannel,
     client: httpx.AsyncClient,
     url: str,
+    secret: str,
     message: AbstractIncomingMessage,
 ) -> None:
     """Deliver one message, then ack it, schedule a retry or give up on it.
@@ -95,7 +104,7 @@ async def handle(
         return
     attempt = message.headers.get("attempt", 1)
     assert isinstance(attempt, int)
-    outcome = await deliver(client, url, message.message_id, message.body)
+    outcome = await deliver(client, url, secret, message.message_id, message.body)
     delay = retry_delay(attempt)
     if outcome is Outcome.DELIVERED:
         await message.ack()
@@ -114,9 +123,11 @@ async def main() -> None:
     started up to 15 seconds to finish.
 
     Preconditions:
-        - RABBITMQ_URL and RECEIVER_URL are set in the environment
+        - RABBITMQ_URL, RECEIVER_URL and WEBHOOK_SECRET are set in the
+          environment
     """
     receiver_url = os.environ["RECEIVER_URL"]
+    secret = os.environ["WEBHOOK_SECRET"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     async with connection, httpx.AsyncClient(timeout=10) as client:
         channel = await connection.channel()
@@ -128,7 +139,9 @@ async def main() -> None:
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, stop.set)
 
-        tag = await queue.consume(partial(handle, channel, client, receiver_url))
+        tag = await queue.consume(
+            partial(handle, channel, client, receiver_url, secret)
+        )
         await stop.wait()
         logger.info("Stopping...")
         await queue.cancel(tag)

@@ -43,6 +43,7 @@ What can go wrong on the way to the receiver, and what the service promises.
 - **Which failures to retry** — retry when a later attempt could succeed: no connection, a timeout, `408`, `429` or any `5xx`. Give up on other replies, such as `422`, because the same request will be refused again.
 
 - **Backoff and jitter** — wait longer after each failure (backoff), and add a little randomness so that events which failed together don't all retry together (jitter). The service has backoff only: RabbitMQ expires messages from the front of a queue, which cancels out most random waits, and prefetch already limits a worker to 5 requests at a time.
+  **Read more:** [AWS: Timeouts, retries and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
 
 - **Thundering herd** — a crowd of retries hitting a receiver just as it recovers, which can knock it over again. Backoff and jitter prevent it.
 
@@ -55,9 +56,11 @@ What can go wrong on the way to the receiver, and what the service promises.
   **Seen in:** the "Features" column under "Queues and Streams".
 
 - **One wait queue per delay** — RabbitMQ expires messages only from the front of a queue, so a 10-second wait could get stuck behind a 5-minute one.
+  **Read more:** [RabbitMQ: Time-to-live and expiration](https://www.rabbitmq.com/docs/ttl)
 
 - **Dead-lettering** — RabbitMQ moving a message to another queue when it expires or is rejected. Despite the name, it isn't only for failures: the wait queues use it to send events back for another try.
   **Seen in:** the `x-dead-letter-...` settings in `declare_queues`.
+  **Read more:** [RabbitMQ: Dead letter exchanges](https://www.rabbitmq.com/docs/dlx)
 
 - **Attempt count** — how many times an event has been tried, carried in a message header. The worker can't remember it, because it may restart or a different worker may handle the next try.
 

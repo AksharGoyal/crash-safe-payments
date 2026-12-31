@@ -5,6 +5,8 @@ import httpx
 
 from webhook_relay.worker import handle
 
+SECRET = "whsec_" + "a" * 32
+
 
 def handle_reply(status: int, headers: dict) -> tuple[AsyncMock, AsyncMock]:
     """Run handle() on a fake event; return the fake channel and message."""
@@ -14,7 +16,9 @@ def handle_reply(status: int, headers: dict) -> tuple[AsyncMock, AsyncMock]:
     async def run() -> None:
         transport = httpx.MockTransport(lambda request: httpx.Response(status))
         async with httpx.AsyncClient(transport=transport) as client:
-            await handle(channel, client, "http://receiver.test/webhook", message)
+            await handle(
+                channel, client, "http://receiver.test/webhook", SECRET, message
+            )
 
     asyncio.run(run())
     return channel, message

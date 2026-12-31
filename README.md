@@ -17,7 +17,7 @@ flowchart LR
 
 1. The API gives the event an ID, publishes it to a durable queue, and answers `202` once RabbitMQ confirms it has the event.
 2. RabbitMQ pushes events to the worker, which holds at most 5 unfinished ones at a time.
-3. The worker sends each event to the receiver. On a `2xx` reply it tells RabbitMQ the event is done.
+3. The worker signs each event and sends it to the receiver. On a `2xx` reply it tells RabbitMQ the event is done.
 
 The receiver included here records payments. It saves each one in a SQLite file, with the event ID as the primary key, so an event that arrives twice is counted once.
 
@@ -29,6 +29,7 @@ The API and the worker are separate processes, so events are still accepted whil
 - **Temporary failures are retried.** If the receiver can't be reached, times out, or replies `408`, `429` or `5xx`, the event is tried again after 10 seconds, 1 minute and 5 minutes. RabbitMQ holds it in between, so other events aren't blocked.
 - **Failed events are kept.** After the last try, or straight away for any other reply such as `422`, the event moves to the `events.dead` queue.
 - **The same event can arrive more than once**, always with the same `webhook-id` header. Receivers should use that ID to skip repeats, as the payments receiver does.
+- **Events are signed.** Each request carries a signature in the [Standard Webhooks](https://www.standardwebhooks.com/) format. The payments receiver refuses a request if the signature is wrong or more than 5 minutes old.
 - **A normal stop finishes held deliveries.** On `SIGTERM` or Ctrl+C, the worker takes no new events and waits up to 15 seconds for the ones it holds. Any still unfinished go back to the queue.
 
 ### Known limits
@@ -37,7 +38,7 @@ The API and the worker are separate processes, so events are still accepted whil
 - Retry waits are fixed, so events that failed together are also retried together.
 - Messages put on the queue without an ID are rejected, because receivers couldn't spot repeats. The API always sets one.
 - All events go to one receiver, set in the configuration.
-- The API has no authentication, so it is only meant to run locally.
+- The API has no authentication, so it is only meant to run locally. Anyone who can reach it can send an event, and the worker will sign it.
 - Automated tests cover delivery, retries and a worker crash, not the API or a normal shutdown.
 
 ## Quickstart
@@ -59,7 +60,7 @@ docker compose up -d --wait
 Then start each of these in its own terminal. The first is the payments receiver:
 
 ```bash
-uv run fastapi dev src/webhook_relay/receiver.py --port 9000
+uv run --env-file .env fastapi dev src/webhook_relay/receiver.py --port 9000
 ```
 
 ```bash
@@ -111,7 +112,14 @@ To watch the queue, open `http://localhost:15672` and sign in with your RabbitMQ
 | `RABBITMQ_USER`, `RABBITMQ_PASS` | The login RabbitMQ creates on its first start |
 | `RABBITMQ_URL` | `amqp://USER:PASS@localhost:5672/`, with the same login |
 | `RECEIVER_URL` | Where events are delivered, such as `http://localhost:9000/webhook` |
+| `WEBHOOK_SECRET` | `whsec_` followed by random base64 text, used to sign events. The worker and the receiver need the same one, and won't start without it |
 | `LEDGER_PATH` | Optional. The file the receiver saves payments in, `ledger.db` by default |
+
+To make a random secret:
+
+```bash
+uv run python -c "import base64, secrets; print('whsec_' + base64.b64encode(secrets.token_bytes(24)).decode())"
+```
 
 RabbitMQ creates the login only when its volume is empty. To change it later, recreate the volume with `docker compose down -v`, which also deletes any waiting events.
 

@@ -48,8 +48,9 @@ How the API answers, and how one process handles several things at once.
 - **Log level** — how serious a line is. `INFO` is normal activity, `WARNING` is a problem the program handled, `ERROR` means something was lost or broken and a person should look.
   **Seen in:** `logger.warning("rejected: message has no ID")` in `handle`.
 
-- **`functools.partial`** — makes a new function with some arguments already filled in. RabbitMQ calls the handler with only a message, so the client and URL are filled in ahead of time.
-  **Seen in:** `partial(handle, client, receiver_url)` in `worker.py`.
+- **`functools.partial`** — makes a new function with some arguments already filled in. RabbitMQ calls the handler with only a message, so the channel, client, URL and secret are filled in ahead of time. The order must match the function's parameters.
+  **Seen in:** `partial(handle, ...)` in `main` in `worker.py`.
+  **Read more:** [Python: functools.partial](https://docs.python.org/3/library/functools.html#functools.partial)
 
 - **Fail at startup** — read required settings before doing any work, so a missing one stops the program at once with a clear error, not hours later when the first event arrives.
   **Seen in:** `os.environ["RECEIVER_URL"]` on the first line of `main` in `worker.py`.
@@ -93,3 +94,7 @@ How the API answers, and how one process handles several things at once.
 
 - **Module docstring** — a string at the top of a file that says what the file is for. Most useful on scripts, which people open without knowing the project.
   **Seen in:** the first line of `scripts/compare_polling_and_push.py`.
+
+- **`responses=` on a route** — tells FastAPI which other replies to list in the interactive docs. It doesn't change what the code returns. `{503: {}}` is enough: FastAPI fills in the standard name, "Service Unavailable".
+  **Seen in:** the `503` on `POST /events` in `main.py`.
+  **Read more:** [FastAPI: Additional responses](https://fastapi.tiangolo.com/advanced/additional-responses/)

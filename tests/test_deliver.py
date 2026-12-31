@@ -1,9 +1,13 @@
 import asyncio
+import time
 
 import httpx
 
 from webhook_relay.outcome import Outcome
+from webhook_relay.signing import is_valid
 from webhook_relay.worker import deliver
+
+SECRET = "whsec_" + "a" * 32
 
 
 def deliver_to(receiver) -> Outcome:
@@ -11,7 +15,9 @@ def deliver_to(receiver) -> Outcome:
 
     async def run() -> Outcome:
         async with httpx.AsyncClient(transport=httpx.MockTransport(receiver)) as client:
-            return await deliver(client, "http://receiver.test/webhook", "evt-1", b"{}")
+            return await deliver(
+                client, "http://receiver.test/webhook", SECRET, "evt-1", b"{}"
+            )
 
     return asyncio.run(run())
 
@@ -55,3 +61,25 @@ def test_deliver_sends_event_id_and_body():
 
     assert requests[0].headers["webhook-id"] == "evt-1"
     assert requests[0].content == b"{}"
+
+
+def test_deliver_signs_the_event():
+    requests = []
+
+    def receiver(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200)
+
+    deliver_to(receiver)
+
+    headers = requests[0].headers
+    timestamp = int(headers["webhook-timestamp"])
+    signature = headers["webhook-signature"]
+    assert is_valid(
+        SECRET,
+        headers["webhook-id"],
+        timestamp,
+        requests[0].content,
+        signature,
+        now=time.time(),
+    )

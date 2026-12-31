@@ -13,6 +13,7 @@ How this project checks its own code.
 
 - **Mock transport** — a transport with no networking. It hands the request to a function you write and returns that function's reply, so a test can choose any answer, such as a 422.
   **Seen in:** `httpx.MockTransport(receiver)`.
+  **Read more:** [HTTPX: Transports](https://www.python-httpx.org/advanced/transports/)
 
 - **`.test` addresses** — names reserved for testing that never belong to a real site.
   **Seen in:** `http://receiver.test/webhook`.
@@ -22,6 +23,7 @@ How this project checks its own code.
 
 - **Fixture** — a function that prepares something a test needs. The test asks for it by using its name as a parameter. With `yield`, whatever comes after runs as clean-up once the test ends.
   **Seen in:** `tests/conftest.py`, whose fixtures every test in the folder can use.
+  **Read more:** [pytest: How to use fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html)
 
 - **Testcontainers** — a library that starts a Docker container for a test and removes it afterwards, so the test gets a clean, real RabbitMQ and never touches yours.
   **Seen in:** the `rabbitmq_url` fixture.
@@ -52,6 +54,7 @@ How this project checks its own code.
 
 - **`AsyncMock`** — a stand-in object from Python's standard library. Anything called on it does nothing except record the call, and can be awaited. It lets a test ask "which queue was this sent to?" without running RabbitMQ.
   **Seen in:** `tests/test_handle.py`, with a fake channel and a fake message.
+  **Read more:** [Python: AsyncMock](https://docs.python.org/3/library/unittest.mock.html#unittest.mock.AsyncMock)
 
 - **Choosing the fake reply** — `handle_reply(503, ...)` passes `503` into `MockTransport`, which answers every request with it. No receiver is running and nothing goes over the network.
   **Seen in:** `lambda request: httpx.Response(status)` in `tests/test_handle.py`.
@@ -72,3 +75,7 @@ How this project checks its own code.
 
 - **Deprecation warning** — a library saying "this still works, but will be removed later". It isn't a failure. The file path in the warning shows whose code has to change.
   **Seen in:** the end of a full test run. Those come from testcontainers, the library that starts RabbitMQ for the tests.
+  **Read more:** [pytest: Capturing warnings](https://docs.pytest.org/en/stable/how-to/capture-warnings.html)
+
+- **Testing a refusal** — checking that something wrong is refused, not only that something right works. Check the result as well as the reply: a refused payment must also leave the balance unchanged.
+  **Seen in:** `test_changed_payment_is_refused` in `test_receiver.py`.
