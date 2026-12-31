@@ -8,11 +8,12 @@ import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
+from typing import Annotated
 
 import aio_pika
 from aio_pika.abc import AbstractChannel
 from aio_pika.exceptions import DeliveryError
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from webhook_relay import receiver
@@ -33,14 +34,17 @@ RUNS_PER_DAY = 50
 ONE_DAY = 24 * 60 * 60 * 1000  # RabbitMQ counts in milliseconds
 
 
-def start_worker(port: int) -> subprocess.Popen:
-    """Start the real worker as a separate process.
+def start_worker(port: int, prefetch: int) -> subprocess.Popen:
+    """Start the real worker, holding at most prefetch payments at a time.
 
     Preconditions:
         - this app is listening on port
         - RABBITMQ_URL and WEBHOOK_SECRET are set in the environment
     """
-    env = os.environ | {"RECEIVER_URL": f"http://127.0.0.1:{port}/webhook"}
+    env = os.environ | {
+        "RECEIVER_URL": f"http://127.0.0.1:{port}/webhook",
+        "PREFETCH": str(prefetch),
+    }
     return subprocess.Popen([sys.executable, "-m", "webhook_relay.worker"], env=env)
 
 
@@ -60,6 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         - RABBITMQ_URL and WEBHOOK_SECRET are set in the environment
     """
     app.state.worker = None
+    app.state.prefetch = 5
     app.state.sent = 0
     app.state.received = 0
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
@@ -130,8 +135,10 @@ async def use_daily_run() -> None:
 
 
 @app.post("/runs", status_code=HTTPStatus.ACCEPTED)
-async def send_payments(request: Request) -> dict[str, int]:
-    """Put 200 payments of $1 on the queue, and start the worker if needed."""
+async def send_payments(
+    request: Request, prefetch: Annotated[int, Query(ge=1, le=20)] = 5
+) -> dict[str, int]:
+    """Put 200 payments of $1 on the queue, and start a worker with this limit."""
     if app.state.sent > count_saved():
         raise HTTPException(HTTPStatus.CONFLICT, "A run is still going.")
     app.state.sent += 200
@@ -140,8 +147,11 @@ async def send_payments(request: Request) -> dict[str, int]:
     except Exception:
         app.state.sent -= 200
         raise
-    if app.state.worker is None:
-        app.state.worker = start_worker(request.scope["server"][1])
+    if app.state.worker is not None:
+        app.state.worker.kill()
+        app.state.worker.wait()
+    app.state.prefetch = prefetch
+    app.state.worker = start_worker(request.scope["server"][1], prefetch)
     await asyncio.gather(*(publish_payment() for _ in range(200)))
     return {"sent": app.state.sent}
 
@@ -155,7 +165,9 @@ async def crash_worker(request: Request) -> dict[str, int]:
     worker.kill()
     exit_code = worker.wait()
     await asyncio.sleep(2)
-    app.state.worker = start_worker(request.scope["server"][1])
+    if app.state.worker is worker:  # a new run may have started one already
+        port = request.scope["server"][1]
+        app.state.worker = start_worker(port, app.state.prefetch)
     return {"exit_code": exit_code}
 
 
@@ -170,6 +182,7 @@ async def show_status() -> dict[str, int | bool]:
         "waiting": max(0, app.state.sent - saved),
         "repeats": max(0, app.state.received - saved),
         "cents": cents,
+        "prefetch": app.state.prefetch,
         "worker_running": worker is not None and worker.poll() is None,
     }
 

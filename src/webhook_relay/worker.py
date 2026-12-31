@@ -131,7 +131,7 @@ async def main() -> None:
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     async with connection, httpx.AsyncClient(timeout=10) as client:
         channel = await connection.channel()
-        await channel.set_qos(prefetch_count=5)
+        await channel.set_qos(prefetch_count=int(os.environ.get("PREFETCH", "5")))
         queue = await declare_queues(channel)
 
         stop = asyncio.Event()

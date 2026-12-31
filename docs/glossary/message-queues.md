@@ -82,3 +82,6 @@ How an event waits in RabbitMQ and reaches the worker.
 
 - **Polling in the demo page** — the page asks `/status` every half second, but only during a run. Polling is fine here: few people watch at once, a run lasts seconds, and half a second of delay doesn't matter. Between RabbitMQ and the worker we use push, because there the delay and the wasted requests would add up.
   **Seen in:** `followRun` in the portfolio's `js/webhook-relay.js`.
+
+- **The prefetch trade-off, measured** — a higher limit is faster, but a crash repeats more. With 200 payments and a ledger that takes 0.2 seconds each, a limit of 2 needed 24 seconds and repeated 2 payments; a limit of 20 needed 5 seconds and repeated 20. Both times include a crash and a 2-second restart, and the balance was exact in both. The demo stops at 20 so that a run lasts long enough to crash; RabbitMQ itself allows much more.
+  **Seen in:** trying different limits with the demo app.

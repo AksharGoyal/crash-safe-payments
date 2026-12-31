@@ -117,6 +117,7 @@ To watch the queue, open `http://localhost:15672` and sign in with your RabbitMQ
 | `RABBITMQ_URL` | `amqp://USER:PASS@localhost:5672/`, with the same login |
 | `RECEIVER_URL` | Where events are delivered, such as `http://localhost:9000/webhook` |
 | `WEBHOOK_SECRET` | `whsec_` followed by random base64 text, used to sign events. The worker and the receiver need the same one, and won't start without it |
+| `PREFETCH` | Optional. How many unfinished events the worker may hold at once, 5 by default |
 | `LEDGER_PATH` | Optional. The file the receiver saves payments in, `ledger.db` by default |
 
 To make a random secret:
@@ -150,6 +151,8 @@ curl http://127.0.0.1:8000/status
 ```
 
 `repeats` counts the payments that were delivered twice, and `cents` is still exactly `20000`.
+
+To try another prefetch limit, from 1 to 20, send the payments to `"http://127.0.0.1:8000/runs?prefetch=20"`. A higher limit finishes sooner, but a crash repeats more payments.
 
 Only one run can go at a time (`409` otherwise), and 50 are allowed in 24 hours (`429` after that). RabbitMQ keeps the daily count, in a queue called `demo.runs`, so restarting the app doesn't reset it.
 
@@ -190,7 +193,7 @@ The prefetch limit is how many unfinished events a worker may hold at once. `scr
 | 5 | 4.3 s | 47 |
 | 20 | 1.1 s | 185 |
 
-The worker uses 5. A higher limit is faster only while the receiver can handle that many requests at once, and it means more events are sent again if a worker crashes. These numbers are also from one run on one computer.
+The worker uses 5 unless `PREFETCH` says otherwise. A higher limit is faster only while the receiver can handle that many requests at once, and it means more events are sent again if a worker crashes. These numbers are also from one run on one computer.
 
 ## Tests
 
