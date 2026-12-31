@@ -19,3 +19,11 @@ How the receiver can tell that an event really came from this service. This part
 
 - **Standard Webhooks** — a public specification for webhook headers and signatures. Following it means receivers can use existing libraries to check our events.
   **Read more:** [Standard Webhooks specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
+
+- **Replay attack** — copying a real, signed request and sending it again. The signature is still right, so the receiver also checks the time and refuses anything more than 5 minutes old. Changing the time doesn't help, because the time is part of what was signed.
+  **Seen in:** `is_valid` in `signing.py`, and its last two examples.
+  **Read more:** [Standard Webhooks specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
+
+- **`compare_digest`** — compares two values without giving away how much of a wrong guess was right. A plain `==` can stop at the first difference, and that tiny time gap could help someone guess the signature.
+  **Seen in:** the last line of `is_valid`.
+  **Read more:** [Python: hmac.compare_digest](https://docs.python.org/3/library/hmac.html#hmac.compare_digest)
