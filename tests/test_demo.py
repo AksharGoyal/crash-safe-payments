@@ -76,19 +76,19 @@ def test_run_with_the_ledger_offline(client):
 
 
 def test_pull_makes_payments_wait_longer_than_push(client):
-    """Pulling once a second is slower than push, and often finds nothing."""
-    results = []
-    for pull in ("true", "false"):
-        assert client.post(f"/comparisons?pull={pull}").status_code == 202
-        assert client.post("/comparisons").status_code == 409
-        wait_until_saved(client, 4_000 * (len(results) + 1))
-        results.append(client.get("/status").json())
-    pulled, pushed = results
-    assert pulled["empty_asks"] > 0
-    assert pushed["empty_asks"] == 0
-    assert pushed["typical_wait_ms"] < 100 < pulled["typical_wait_ms"]
-    assert pushed["cents"] == 8_000
-    assert pushed["repeats"] == 0
+    """Pull and push run at the same time, and only pull makes payments wait."""
+    assert client.post("/comparisons?count=100").status_code == 202
+    assert client.post("/comparisons").status_code == 409
+    assert client.post("/crash").status_code == 409
+    wait_until_saved(client, 20_000)
+
+    status = client.get("/status").json()
+    pull, push = status["pull"], status["push"]
+    assert pull["delivered"] == push["delivered"] == 100
+    assert push["typical_wait_ms"] < 100 < pull["typical_wait_ms"]
+    assert pull["empty_asks"] > 0
+    assert status["cents"] == 20_000
+    assert status["repeats"] == 0
 
 
 def test_unsigned_request_is_not_counted(client):

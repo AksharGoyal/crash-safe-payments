@@ -96,5 +96,8 @@ How an event waits in RabbitMQ and reaches the worker.
   **Seen in:** `demo.payments` in `demo.py`.
   **Read more:** [RabbitMQ: Queue length limit](https://www.rabbitmq.com/docs/maxlength)
 
-- **Consumer count** — how many consumers RabbitMQ is sending a queue's messages to. The demo waits until it is at least 1 before a push run, so that the worker's start-up time isn't counted as waiting. A polling worker never shows up here, because it only asks.
-  **Seen in:** `worker_is_ready` in `demo.py`.
+- **Consumer count** — how many consumers RabbitMQ is sending a queue's messages to. The demo waits until it is at least 1 before a comparison starts, so that the worker's start-up time isn't counted as waiting. A polling worker never shows up here, because it only asks.
+  **Seen in:** `workers_are_ready` in `demo.py`.
+
+- **One queue per worker in a comparison** — two workers on the same queue share its messages, so the faster one would take most of them and there would be nothing to compare. The demo gives each worker its own queue and puts a payment on both at the same moment.
+  **Seen in:** `QUEUE_NAME` and `PULL_QUEUE` in `trickle`, in `demo.py`.

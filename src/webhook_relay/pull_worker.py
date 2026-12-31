@@ -6,9 +6,9 @@ import os
 import aio_pika
 import httpx
 
-from webhook_relay.broker import declare_queues
 from webhook_relay.worker import handle
 
+PULL_QUEUE = "demo.pull"
 POLL_INTERVAL = 1  # seconds
 
 
@@ -18,6 +18,7 @@ async def main() -> None:
     Print a dot for each request that finds no event, so the demo can count them.
 
     Preconditions:
+        - the queue exists
         - RABBITMQ_URL, RECEIVER_URL and WEBHOOK_SECRET are set in the
           environment
     """
@@ -26,7 +27,7 @@ async def main() -> None:
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     async with connection, httpx.AsyncClient(timeout=10) as client:
         channel = await connection.channel()
-        queue = await declare_queues(channel)
+        queue = await channel.get_queue(PULL_QUEUE)
         while True:
             message = await queue.get(fail=False)
             if message is None:

@@ -140,7 +140,7 @@ How the API answers, and how one process handles several things at once.
   **Seen in:** the prefetch limit on `POST /runs` in `demo.py`.
   **Read more:** [FastAPI: Query parameters and validations](https://fastapi.tiangolo.com/tutorial/query-params-str-validations/)
 
-- **`asyncio.create_task`** — starts a coroutine in the background, so the endpoint can reply at once. The demo uses it to send 40 payments over 20 seconds while the page is already asking for the status.
+- **`asyncio.create_task`** — starts a coroutine in the background, so the endpoint can reply at once. The demo uses it to send payments over 20 seconds while the page is already asking for the status.
   **Seen in:** `compare` in `demo.py`.
   **Read more:** [Python docs: Creating tasks](https://docs.python.org/3/library/asyncio-task.html#creating-tasks)
 
