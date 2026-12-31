@@ -31,7 +31,7 @@ What can go wrong on the way to the receiver, and what the service promises.
   **Seen in:** the first check in `handle`.
 
 - **Idempotent receiver** — one where getting the same event twice has the same effect as getting it once, usually because it remembers the IDs it has processed. Like pressing a lift button twice: one lift comes.
-  **Seen in:** what a real receiver should do with `webhook-id`. `scripts/receiver.py` only prints it.
+  **Seen in:** `receiver.py`, which uses `webhook-id` to skip a payment it has already saved. See [Ledger](ledger.md).
 
 - **Redelivered flag** — set by the broker on a message it has handed out before. A hint that the work may already be done, not proof.
   **Seen in:** the "Redelivered" field under "Get messages" on the queue's page.

@@ -5,7 +5,9 @@ How an event waits in RabbitMQ and reaches the worker.
 ## The basics
 
 - **Webhook** — an HTTP request one system sends to another to say "this happened", such as "order 42 was paid". The receiver doesn't have to keep asking.
-  **Seen in:** the `POST` in `src/webhook_relay/worker.py`; `scripts/receiver.py` plays the other side.
+  **Seen in:** the `POST` in `src/webhook_relay/worker.py`; `src/webhook_relay/receiver.py` is the other side.
+
+- **Relay** — something that passes on what it is given. This service takes an event from one system and hands it to another, which is where the name `webhook-relay` comes from.
 
 - **Message broker** — a program that holds messages between the part that creates them and the part that processes them, like a post office. The API can answer at once even when the receiver is slow or the worker is stopped. RabbitMQ is the broker here.
   **Seen in:** the `rabbitmq` service in `compose.yml`.
@@ -45,16 +47,16 @@ How an event waits in RabbitMQ and reaches the worker.
   **Seen in:** `aio_pika.connect_robust`.
 
 - **p50, p95 and p99** — put all the waits in order: half are shorter than p50 (the median), 95% are shorter than p95, and 99% are shorter than p99. An average hides the slow ones; p95 and p99 show them.
-  **Seen in:** the output of `scripts/compare_delivery.py`.
+  **Seen in:** the output of `scripts/compare_polling_and_push.py`.
 
 - **Polling interval** — how long a polling worker sleeps when it finds nothing. An event that arrives during the sleep waits for the rest of it, which is half the interval on average, so a longer interval means later events, and a shorter one means more empty requests.
-  **Seen in:** `POLL_INTERVAL` in `scripts/compare_delivery.py`.
+  **Seen in:** `POLL_INTERVAL` in `scripts/compare_polling_and_push.py`.
 
 - **`queue.get(fail=False)`** — asks RabbitMQ for one message now. With `fail=False` an empty queue gives `None`; by default it raises `QueueEmpty`. `help(Queue.get)` lists the other settings.
-  **Seen in:** `poll` in `scripts/compare_delivery.py`.
+  **Seen in:** `poll` in `scripts/compare_polling_and_push.py`.
 
 - **Empty poll** — a request that finds no event. Polling every 10 ms was nearly as fast as push in a local test, but about 10 of every 11 requests came back empty.
-  **Seen in:** `poll` in `scripts/compare_delivery.py`, with `POLL_INTERVAL` lowered to `0.01`.
+  **Seen in:** `poll` in `scripts/compare_polling_and_push.py`, with `POLL_INTERVAL` lowered to `0.01`.
 
 - **Latency vs throughput** — latency is how long one event waits; throughput is how many events are finished per second. Push improves latency. A higher prefetch improves throughput, because more events are in progress at once.
 

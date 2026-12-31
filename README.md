@@ -12,11 +12,14 @@ flowchart LR
     api -->|publish, wait for confirm| queue[(RabbitMQ)]
     queue -->|push, up to 5 at once| worker[Worker]
     worker -->|POST with webhook-id| receiver[Receiver]
+    receiver -->|save, skip repeats| ledger[(Ledger)]
 ```
 
 1. The API gives the event an ID, publishes it to a durable queue, and answers `202` once RabbitMQ confirms it has the event.
 2. RabbitMQ pushes events to the worker, which holds at most 5 unfinished ones at a time.
 3. The worker sends each event to the receiver. On a `2xx` reply it tells RabbitMQ the event is done.
+
+The receiver included here records payments. It saves each one in a SQLite file, with the event ID as the primary key, so an event that arrives twice is counted once.
 
 The API and the worker are separate processes, so events are still accepted while the worker is stopped.
 
@@ -25,7 +28,7 @@ The API and the worker are separate processes, so events are still accepted whil
 - **Accepted events survive a worker crash.** If a worker stops before finishing an event, RabbitMQ hands the event to the next worker.
 - **Temporary failures are retried.** If the receiver can't be reached, times out, or replies `408`, `429` or `5xx`, the event is tried again after 10 seconds, 1 minute and 5 minutes. RabbitMQ holds it in between, so other events aren't blocked.
 - **Failed events are kept.** After the last try, or straight away for any other reply such as `422`, the event moves to the `events.dead` queue.
-- **The same event can arrive more than once**, always with the same `webhook-id` header. Receivers should use that ID to skip repeats.
+- **The same event can arrive more than once**, always with the same `webhook-id` header. Receivers should use that ID to skip repeats, as the payments receiver does.
 - **A normal stop finishes held deliveries.** On `SIGTERM` or Ctrl+C, the worker takes no new events and waits up to 15 seconds for the ones it holds. Any still unfinished go back to the queue.
 
 ### Known limits
@@ -53,10 +56,10 @@ Start RabbitMQ:
 docker compose up -d --wait
 ```
 
-Then start each of these in its own terminal. The first is a stand-in receiver that prints what it gets and takes 5 seconds to reply:
+Then start each of these in its own terminal. The first is the payments receiver:
 
 ```bash
-uv run fastapi dev scripts/receiver.py --port 9000
+uv run fastapi dev src/webhook_relay/receiver.py --port 9000
 ```
 
 ```bash
@@ -72,14 +75,24 @@ Send an event:
 ```bash
 curl -X POST http://127.0.0.1:8000/events \
   -H "content-type: application/json" \
-  -d '{"type": "order.paid", "data": {"order": 42}}'
+  -d '{"type": "payment.received", "data": {"customer": "Asha", "cents": 1000}}'
 ```
 
 ```json
 {"id": "372478e9-7b96-4c3f-8b76-7215c4aaf361"}
 ```
 
-The receiver prints the event with the same ID (yours will differ). To watch the queue, open `http://localhost:15672` and sign in with your RabbitMQ username and password.
+Your ID will differ. Then ask the receiver for the balance, in cents:
+
+```bash
+curl http://127.0.0.1:9000/balances/Asha
+```
+
+```json
+{"cents": 1000}
+```
+
+To watch the queue, open `http://localhost:15672` and sign in with your RabbitMQ username and password.
 
 ## API
 
@@ -98,10 +111,17 @@ The receiver prints the event with the same ID (yours will differ). To watch the
 | `RABBITMQ_USER`, `RABBITMQ_PASS` | The login RabbitMQ creates on its first start |
 | `RABBITMQ_URL` | `amqp://USER:PASS@localhost:5672/`, with the same login |
 | `RECEIVER_URL` | Where events are delivered, such as `http://localhost:9000/webhook` |
+| `LEDGER_PATH` | Optional. The file the receiver saves payments in, `ledger.db` by default |
 
 RabbitMQ creates the login only when its volume is empty. To change it later, recreate the volume with `docker compose down -v`, which also deletes any waiting events.
 
 ## Try a graceful shutdown
+
+The payments receiver replies too quickly to see this. Stop it, and start one that takes 5 seconds to reply:
+
+```bash
+uv run fastapi dev scripts/slow_receiver.py --port 9000
+```
 
 Send several events at once, then press Ctrl+C in the worker's terminal before the first `delivered` line:
 
@@ -113,7 +133,7 @@ The worker logs `Stopping...`, finishes the 5 events it holds, and exits. The ot
 
 ## Why push instead of polling
 
-A polling worker asks for an event, and sleeps for a second when there is none. This worker uses push: RabbitMQ sends each event as soon as it arrives. `scripts/compare_delivery.py` sends 200 events at random moments and measures how long each waits before a worker gets it:
+A polling worker asks for an event, and sleeps for a second when there is none. This worker uses push: RabbitMQ sends each event as soon as it arrives. `scripts/compare_polling_and_push.py` sends 200 events at random moments and measures how long each waits before a worker gets it:
 
 | Worker | p50 | p95 | p99 |
 | --- | --- | --- | --- |
@@ -124,7 +144,7 @@ These are from one run on one computer, with RabbitMQ on the same machine. With 
 
 ## What the prefetch limit does
 
-The prefetch limit is how many unfinished events a worker may hold at once. `scripts/compare_prefetch.py` times one worker on 200 events, with a 100 ms pause standing in for the receiver's reply:
+The prefetch limit is how many unfinished events a worker may hold at once. `scripts/compare_prefetch_limits.py` times one worker on 200 events, with a 100 ms pause standing in for the receiver's reply:
 
 | Prefetch | Time | Events per second |
 | --- | --- | --- |
