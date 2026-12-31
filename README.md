@@ -147,6 +147,8 @@ curl http://127.0.0.1:8000/status
 
 `repeats` counts the payments that were delivered twice, and `cents` is still exactly `20000`.
 
+Only one run can go at a time (`409` otherwise), and 50 are allowed in 24 hours (`429` after that). RabbitMQ keeps the daily count, in a queue called `demo.runs`, so restarting the app doesn't reset it.
+
 ## Try a graceful shutdown
 
 The payments receiver replies too quickly to see this. Stop it, and start one that takes 5 seconds to reply:
@@ -192,7 +194,7 @@ The worker uses 5. A higher limit is faster only while the receiver can handle t
 uv run pytest
 ```
 
-Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200.
+Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200. The demo app has its own tests, for a run with a crash, both limits, and who may read its replies.
 
 To run only the fast tests, which need no Docker:
 

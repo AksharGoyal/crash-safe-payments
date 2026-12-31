@@ -11,7 +11,9 @@ from http import HTTPStatus
 
 import aio_pika
 from aio_pika.abc import AbstractChannel
+from aio_pika.exceptions import DeliveryError
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 
 from webhook_relay import receiver
 from webhook_relay.broker import (
@@ -23,6 +25,12 @@ from webhook_relay.broker import (
 from webhook_relay.ledger import balance
 
 PAYMENT = b'{"type": "payment.received", "data": {"customer": "Asha", "cents": 100}}'
+
+WEB_ORIGIN = "https://akshargoyal.github.io"
+
+RUNS_QUEUE = "demo.runs"
+RUNS_PER_DAY = 50
+ONE_DAY = 24 * 60 * 60 * 1000  # RabbitMQ counts in milliseconds
 
 
 def start_worker(port: int) -> subprocess.Popen:
@@ -59,6 +67,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.channel = await connection.channel()
         await declare_queues(app.state.channel)
         await clear_queues(app.state.channel)
+        await app.state.channel.declare_queue(
+            RUNS_QUEUE,
+            durable=True,
+            arguments={
+                "x-max-length": RUNS_PER_DAY,
+                "x-overflow": "reject-publish",
+                "x-message-ttl": ONE_DAY,
+            },
+        )
         yield
         if app.state.worker is not None:
             app.state.worker.kill()
@@ -66,15 +83,19 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware, allow_origins=[WEB_ORIGIN], allow_methods=["GET", "POST"]
+)
 
 
 @app.middleware("http")
 async def reply_late(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
-    """Count deliveries, and slow them down so that people can follow."""
+    """Count accepted deliveries, and slow them down so that people can follow."""
     response = await call_next(request)
-    if request.url.path == "/webhook":
+    accepted = response.status_code == HTTPStatus.OK
+    if request.url.path == "/webhook" and accepted:
         app.state.received += 1
         await asyncio.sleep(0.2)
     return response
@@ -95,12 +116,30 @@ def count_saved() -> int:
     return balance(receiver.app.state.db, "Asha") // 100
 
 
+async def use_daily_run() -> None:
+    """Take one of today's runs, or refuse if none are left."""
+    message = aio_pika.Message(b"run", delivery_mode=aio_pika.DeliveryMode.PERSISTENT)
+    try:
+        await app.state.channel.default_exchange.publish(
+            message, routing_key=RUNS_QUEUE
+        )
+    except DeliveryError as exc:
+        raise HTTPException(
+            HTTPStatus.TOO_MANY_REQUESTS, "No runs left today. Try again tomorrow."
+        ) from exc
+
+
 @app.post("/runs", status_code=HTTPStatus.ACCEPTED)
 async def send_payments(request: Request) -> dict[str, int]:
     """Put 200 payments of $1 on the queue, and start the worker if needed."""
     if app.state.sent > count_saved():
         raise HTTPException(HTTPStatus.CONFLICT, "A run is still going.")
     app.state.sent += 200
+    try:
+        await use_daily_run()
+    except Exception:
+        app.state.sent -= 200
+        raise
     if app.state.worker is None:
         app.state.worker = start_worker(request.scope["server"][1])
     await asyncio.gather(*(publish_payment() for _ in range(200)))

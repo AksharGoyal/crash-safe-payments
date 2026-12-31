@@ -52,3 +52,7 @@ Running RabbitMQ and the service on your own machine.
 
 - **`\;` after pasting a command** — some zsh setups add a backslash before special characters when you paste a web address. `;` normally ends a command, but `\;` is plain text, so the address becomes `/runs;` and everything after it is passed to the same `curl`. Putting a space after the address, as in `/runs && sleep 2`, avoids it.
   **Seen in:** the "Try a crash" commands in the README.
+
+- **RabbitMQ vs LavinMQ** — two different brokers that both speak AMQP, so the same client code can connect to either. They don't support exactly the same features, so test against the one you'll run. CloudAMQP hosts both: its free Little Lemur plan is RabbitMQ, and its free Loyal Lemming plan is LavinMQ.
+  **Seen in:** choosing a plan for the hosted demo.
+  **Read more:** [CloudAMQP: Plans](https://www.cloudamqp.com/plans.html)

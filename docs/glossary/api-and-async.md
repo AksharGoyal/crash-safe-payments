@@ -133,5 +133,5 @@ How the API answers, and how one process handles several things at once.
   **Seen in:** `409` from `/runs` and `/crash` in `demo.py`; `503` from `POST /events` while RabbitMQ is down.
   **Read more:** [MDN: 409](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/409), [MDN: 429](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429)
 
-- **Claim before you `await`** — in an async app, other requests can run at every `await`. If a function checks something, awaits, and only then records it, a second request can pass the same check in between. Recording it before the first `await` closes that gap within one process.
+- **Claim before you `await`** — in an async app, other requests can run at every `await`. If a function checks something, awaits, and only then records it, a second request can pass the same check in between. Recording it before the first `await` closes that gap within one process. If a later step then fails, undo the claim, or the app will wait forever for work that never started.
   **Seen in:** `send_payments` in `demo.py` adds to `sent` before publishing.
