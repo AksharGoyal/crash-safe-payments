@@ -128,3 +128,10 @@ How the API answers, and how one process handles several things at once.
 - **`request.scope`** — a dictionary of raw facts about a request, which the web server passes to FastAPI. `scope["server"]` is a pair, such as `("127.0.0.1", 8000)`, so `scope["server"][1]` is the port. You rarely need it; it is something to look up, not to remember.
   **Seen in:** `send_payments` and `crash_worker` in `demo.py`.
   **Read more:** [ASGI: HTTP connection scope](https://asgi.readthedocs.io/en/latest/specs/www.html)
+
+- **`409` vs `429` vs `503`** — three ways to say "not now". `409`: the request clashes with what is going on, such as a run that hasn't finished. `429`: too many requests have been made, so wait. `503`: the service itself has a problem, or is overloaded.
+  **Seen in:** `409` from `/runs` and `/crash` in `demo.py`; `503` from `POST /events` while RabbitMQ is down.
+  **Read more:** [MDN: 409](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/409), [MDN: 429](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429)
+
+- **Claim before you `await`** — in an async app, other requests can run at every `await`. If a function checks something, awaits, and only then records it, a second request can pass the same check in between. Recording it before the first `await` closes that gap within one process.
+  **Seen in:** `send_payments` in `demo.py` adds to `sent` before publishing.

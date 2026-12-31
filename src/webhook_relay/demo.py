@@ -90,13 +90,20 @@ async def publish_payment() -> None:
     await app.state.channel.default_exchange.publish(message, routing_key=QUEUE_NAME)
 
 
+def count_saved() -> int:
+    """Return how many payments are in the ledger."""
+    return balance(receiver.app.state.db, "Asha") // 100
+
+
 @app.post("/runs", status_code=HTTPStatus.ACCEPTED)
 async def send_payments(request: Request) -> dict[str, int]:
     """Put 200 payments of $1 on the queue, and start the worker if needed."""
+    if app.state.sent > count_saved():
+        raise HTTPException(HTTPStatus.CONFLICT, "A run is still going.")
+    app.state.sent += 200
     if app.state.worker is None:
         app.state.worker = start_worker(request.scope["server"][1])
     await asyncio.gather(*(publish_payment() for _ in range(200)))
-    app.state.sent += 200
     return {"sent": app.state.sent}
 
 
@@ -117,7 +124,7 @@ async def crash_worker(request: Request) -> dict[str, int]:
 async def show_status() -> dict[str, int | bool]:
     """Return the numbers the page shows."""
     cents = balance(receiver.app.state.db, "Asha")
-    saved = cents // 100
+    saved = count_saved()
     worker = app.state.worker
     return {
         "sent": app.state.sent,
