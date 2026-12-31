@@ -130,7 +130,7 @@ RabbitMQ creates the login only when its volume is empty. To change it later, re
 
 ## Try a crash
 
-`demo.py` sends 200 made-up payments of $1 and kills the worker while it is delivering them. It contains the receiver and starts the worker itself, so stop any other worker first.
+`demo.py` sends made-up payments of $1 and kills the worker while it is delivering them. It contains the receiver and starts the worker itself, so stop any other worker first.
 
 It empties every queue when it starts, `events.dead` included, so don't point it at a RabbitMQ that holds events you need.
 
@@ -154,12 +154,13 @@ curl http://127.0.0.1:8000/status
 
 To try another prefetch limit, from 1 to 20, send the payments to `"http://127.0.0.1:8000/runs?prefetch=20"`. A higher limit finishes sooner, but a crash repeats more payments.
 
-Two more things to try during a run:
+Three more things to try:
 
-- `POST /offline` makes the ledger reply `503` for 5 seconds, once per run. The worker tries each refused payment again 10 seconds later.
+- Adding `count=1000` to the `/runs` address sends that many payments, from 50 to 1,000. The default is 200.
+- `POST /offline` during a run makes the ledger reply `503` for 5 seconds, once per run. The worker tries each refused payment again 10 seconds later.
 - Adding `broken=true` to the `/runs` address includes a payment the ledger can't accept. It goes to `events.dead`, and the others carry on.
 
-Only one run can go at a time (`409` otherwise), and 50 are allowed in 24 hours (`429` after that). RabbitMQ keeps the daily count, in a queue called `demo.runs`, so restarting the app doesn't reset it.
+Only one run can go at a time (`409` otherwise), and 10,000 payments are allowed in 24 hours (`429` after that). RabbitMQ keeps the daily count, in a queue called `demo.payments`, so restarting the app doesn't reset it.
 
 ## Try a graceful shutdown
 
@@ -188,6 +189,14 @@ A polling worker asks for an event, and sleeps for a second when there is none. 
 
 These are from one run on one computer, with RabbitMQ on the same machine. With 200 events, p99 depends on the slowest two or three, so it changes between runs. To measure it yourself, start RabbitMQ and run the script with the same `uv run` options as the worker in the [Quickstart](#quickstart).
 
+The demo app can show the difference too. This sends 40 payments, one by one, to a worker that polls:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/comparisons?pull=true"
+```
+
+After about 25 seconds, `/status` shows the typical and longest wait, and how often the worker asked and got nothing. Repeat it with `pull=false` for push. In one run on one computer, a payment typically waited 534 ms with polling and 5 ms with push.
+
 ## What the prefetch limit does
 
 The prefetch limit is how many unfinished events a worker may hold at once. `scripts/compare_prefetch_limits.py` times one worker on 200 events, with a 100 ms pause standing in for the receiver's reply:
@@ -206,7 +215,7 @@ The worker uses 5 unless `PREFETCH` says otherwise. A higher limit is faster onl
 uv run pytest
 ```
 
-Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200. The demo app has its own tests, for a crash, an offline ledger, a broken payment, both limits, and who may read its replies.
+Docker must be running. The slower tests each start their own temporary RabbitMQ. One kills a worker partway through 200 events, then checks that every event still arrives and that at most 5, the prefetch limit, arrive twice. Another does the same with 200 payments of $1 and the real payments receiver: some payments arrive twice, and the balance is still exactly $200. The demo app has its own tests, for a crash, an offline ledger, a broken payment, polling against push, both limits, and who may read its replies.
 
 To run only the fast tests, which need no Docker:
 

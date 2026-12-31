@@ -73,7 +73,7 @@ How an event waits in RabbitMQ and reaches the worker.
   **Read more:** [RabbitMQ: Queues](https://www.rabbitmq.com/docs/queues)
 
 - **Queue length limit** — the most messages a queue may hold (`x-max-length`). By default RabbitMQ makes room by dropping the oldest message. With `x-overflow` set to `reject-publish`, it refuses the new one instead, and aio-pika raises `DeliveryError`.
-  **Seen in:** the `demo.runs` queue in `demo.py`.
+  **Seen in:** the `demo.payments` queue in `demo.py`.
   **Read more:** [RabbitMQ: Queue length limit](https://www.rabbitmq.com/docs/maxlength)
 
 - **A queue as a daily limit** — each demo run puts one message in a queue that holds 50, and each message expires after a day. When the queue is full, no more runs are allowed. RabbitMQ keeps the count, so restarting the app doesn't reset it.
@@ -85,3 +85,16 @@ How an event waits in RabbitMQ and reaches the worker.
 
 - **The prefetch trade-off, measured** — a higher limit is faster, but a crash repeats more. With 200 payments and a ledger that takes 0.2 seconds each, a limit of 2 needed 24 seconds and repeated 2 payments; a limit of 20 needed 5 seconds and repeated 20. Both times include a crash and a 2-second restart, and the balance was exact in both. The demo stops at 20 so that a run lasts long enough to crash; RabbitMQ itself allows much more.
   **Seen in:** trying different limits with the demo app.
+
+- **More workers vs a higher prefetch limit** — both let more events be delivered at once, so both are faster. The difference shows in a crash: with one worker, everything stops until it restarts. With two, the other carries on, and also delivers what the crashed one was holding.
+  **Read more:** [RabbitMQ: Work queues](https://www.rabbitmq.com/tutorials/tutorial-two-python)
+
+- **When polling and push look the same** — while many events are waiting, a polling worker never finds an empty queue, so it never sleeps. The difference shows when events trickle in: then polling sleeps between them, and each new event waits for the next question. A fair comparison needs a trickle, not a burst.
+  **Seen in:** the random gaps between events in `scripts/compare_polling_and_push.py`.
+
+- **`x-max-length-bytes`** — a limit on the total size of the messages in a queue, instead of how many there are. The demo adds one message per run, with one byte for each payment, so a limit of 10,000 bytes means 10,000 payments a day.
+  **Seen in:** `demo.payments` in `demo.py`.
+  **Read more:** [RabbitMQ: Queue length limit](https://www.rabbitmq.com/docs/maxlength)
+
+- **Consumer count** — how many consumers RabbitMQ is sending a queue's messages to. The demo waits until it is at least 1 before a push run, so that the worker's start-up time isn't counted as waiting. A polling worker never shows up here, because it only asks.
+  **Seen in:** `worker_is_ready` in `demo.py`.
