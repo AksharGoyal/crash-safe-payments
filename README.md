@@ -1,12 +1,12 @@
-# webhook-relay
+# Crash-safe payments
 
-[![Checks](https://github.com/AksharGoyal/webhook-relay/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/AksharGoyal/webhook-relay/actions/workflows/checks.yml)
-[![Live demo](https://img.shields.io/badge/demo-live-0f766e)](https://akshargoyal.github.io/tools/webhook-relay/)
-[![Python version](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FAksharGoyal%2Fwebhook-relay%2Fmain%2Fpyproject.toml)](pyproject.toml)
+[![Checks](https://github.com/AksharGoyal/crash-safe-payments/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/AksharGoyal/crash-safe-payments/actions/workflows/checks.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-0f766e)](https://akshargoyal.github.io/tools/crash-safe-payments/)
+[![Python version](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FAksharGoyal%2Fcrash-safe-payments%2Fmain%2Fpyproject.toml)](pyproject.toml)
 
-A small service that accepts events over HTTP and delivers them to another system's URL, using RabbitMQ to hold them in between. It is a learning project that grows one feature at a time, covering message queues, reliable delivery and failure handling.
+A webhook delivery service and a payments ledger that stays exact when a worker crashes. The service accepts events over HTTP and delivers them to another system's URL, using RabbitMQ to hold them in between. The ledger is one system it delivers to. It is a learning project that grows one feature at a time, covering message queues, reliable delivery and failure handling.
 
-[Try the live demo](https://akshargoyal.github.io/tools/webhook-relay/): send 200 made-up payments, crash the worker, and see that the balance is still exact.
+[Try the live demo](https://akshargoyal.github.io/tools/crash-safe-payments/): send made-up payments, crash the worker, and see that the balance is still exact. You can also watch polling and push side by side.
 
 ## How it works
 

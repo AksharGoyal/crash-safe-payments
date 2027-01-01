@@ -7,7 +7,7 @@ How an event waits in RabbitMQ and reaches the worker.
 - **Webhook** — an HTTP request one system sends to another to say "this happened", such as "order 42 was paid". The receiver doesn't have to keep asking.
   **Seen in:** the `POST` in `src/webhook_relay/worker.py`; `src/webhook_relay/receiver.py` is the other side.
 
-- **Relay** — something that passes on what it is given. This service takes an event from one system and hands it to another, which is where the name `webhook-relay` comes from.
+- **Relay** — something that passes on what it is given. This service takes an event from one system and hands it to another, which is where the package name `webhook_relay` comes from.
 
 - **Message broker** — a program that holds messages between the part that creates them and the part that processes them, like a post office. The API can answer at once even when the receiver is slow or the worker is stopped. RabbitMQ is the broker here.
   **Seen in:** the `rabbitmq` service in `compose.yml`.
@@ -81,7 +81,7 @@ How an event waits in RabbitMQ and reaches the worker.
   **Read more:** [RabbitMQ: Time-to-live and expiration](https://www.rabbitmq.com/docs/ttl)
 
 - **Polling in the demo page** — the page asks `/status` every half second, but only during a run. Polling is fine here: few people watch at once, a run lasts seconds, and half a second of delay doesn't matter. Between RabbitMQ and the worker we use push, because there the delay and the wasted requests would add up.
-  **Seen in:** `followRun` in the portfolio's `js/webhook-relay.js`.
+  **Seen in:** `followRun` in the portfolio's `js/crash-safe-payments.js`.
 
 - **The prefetch trade-off, measured** — a higher limit is faster, but a crash repeats more. With 200 payments and a ledger that took 0.2 seconds each, a limit of 2 needed 24 seconds and repeated 2 payments; a limit of 20 needed 5 seconds and repeated 20. Both times include a crash and a 2-second restart, and the balance was exact in both. The demo stops at 20 so that a run lasts long enough to crash; RabbitMQ itself allows much more.
   **Seen in:** trying different limits with the demo app.
