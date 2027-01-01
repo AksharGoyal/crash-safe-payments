@@ -67,3 +67,6 @@ Running RabbitMQ and the service on your own machine.
 - **Replicas** — copies of your app that the host runs at the same time, adding more when it gets busy. Each copy has its own memory. The demo keeps its ledger in memory and starts its own worker, so it must run as a single copy, or two people could see different balances.
   **Seen in:** the maximum of 1 replica set for the hosted demo.
   **Read more:** [FastAPI Cloud: Autoscaling](https://fastapicloud.com/docs/advanced-features/autoscaling)
+
+- **Pager** — a program, usually `less`, that shows long output one screen at a time. `(END)` means you are at the end. Press `q` to leave. `gh` can open one even when there is nothing to show; adding `| cat` to a command avoids it.
+  **Seen in:** the `gh api` commands that turn on Dependabot alerts.
