@@ -88,3 +88,9 @@ How this project checks its own code.
 
 - **RabbitMQ in CI** — GitHub's Linux machines come with Docker, so the tests start their own temporary RabbitMQ there, just as they do on a laptop. The workflow needs no RabbitMQ setup, and the tests use made-up passwords and secrets.
   **Seen in:** the `rabbitmq_url` fixture in `conftest.py`, and `uv run pytest` in `checks.yml`.
+
+- **Testing the order of two steps** — checking that both steps happened doesn't show which came first. Make the first one fail, then check that the second never ran.
+  **Seen in:** `test_event_is_not_acked_if_its_copy_was_not_queued`.
+- **`parametrize`** — runs one test several times with different inputs, and reports each as its own test.
+  **Seen in:** `test_wrong_amount_is_refused`.
+  **Read more:** [pytest: Parametrizing tests](https://docs.pytest.org/en/stable/how-to/parametrize.html)

@@ -2,8 +2,9 @@ import asyncio
 from unittest.mock import AsyncMock
 
 import httpx
+import pytest
 
-from webhook_relay.worker import handle
+from webhook_relay.worker import handle, move
 
 SECRET = "whsec_" + "a" * 32
 
@@ -54,3 +55,14 @@ def test_accepted_event_is_only_acked():
 
     channel.default_exchange.publish.assert_not_awaited()
     message.ack.assert_awaited_once()
+
+
+def test_event_is_not_acked_if_its_copy_was_not_queued():
+    """Acking first would lose the event when publishing the copy fails."""
+    channel, message = AsyncMock(), AsyncMock(message_id="evt-1", body=b"{}")
+    channel.default_exchange.publish.side_effect = ConnectionError
+
+    with pytest.raises(ConnectionError):
+        asyncio.run(move(channel, message, "events.wait.10s", attempt=2))
+
+    message.ack.assert_not_awaited()

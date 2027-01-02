@@ -101,3 +101,9 @@ How an event waits in RabbitMQ and reaches the worker.
 
 - **One queue per worker in a comparison** — two workers on the same queue share its messages, so the faster one would take most of them and there would be nothing to compare. The demo gives each worker its own queue and puts a payment on both at the same moment.
   **Seen in:** `QUEUE_NAME` and `PULL_QUEUE` in `trickle`, in `demo.py`.
+
+- **Two copies of an app on one RabbitMQ** — a queue doesn't know which copy a message is meant for, so any worker listening to it can take the message. While the demo moved to a new address, the old copy's worker took all 100 payments the new copy had sent, and saved them in its own ledger. Only one copy should run at a time, or each needs its own queues.
+  **Seen in:** `QUEUE_NAME`, which every copy of the demo shares.
+  **Read more:** [RabbitMQ: Virtual hosts](https://www.rabbitmq.com/docs/vhosts)
+
+- **Queues behind the demo page** — "waiting" counts the payments not saved yet, wherever they are. "Waiting to retry" are usually in `events.wait.10s`, "failed" are in `events.dead`, and the pull side has `demo.pull`. `demo.payments` only counts the day's payments: one message for each run, with one byte for each payment.

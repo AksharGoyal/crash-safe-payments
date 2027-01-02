@@ -1,12 +1,12 @@
 # Crash-safe payments
 
 [![Checks](https://github.com/AksharGoyal/crash-safe-payments/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/AksharGoyal/crash-safe-payments/actions/workflows/checks.yml)
-[![Live demo](https://img.shields.io/badge/demo-live-0f766e)](https://akshargoyal.github.io/tools/crash-safe-payments/)
+[![Live demo](https://img.shields.io/badge/demo-live-0f766e)](https://akshargoyal.github.io/projects/crash-safe-payments/)
 [![Python version](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FAksharGoyal%2Fcrash-safe-payments%2Fmain%2Fpyproject.toml)](pyproject.toml)
 
 A webhook delivery service and a payments ledger that stays exact when a worker crashes. The service accepts events over HTTP and delivers them to another system's URL, using RabbitMQ to hold them in between. The ledger is one system it delivers to. It is a learning project that grows one feature at a time, covering message queues, reliable delivery and failure handling.
 
-[Try the live demo](https://akshargoyal.github.io/tools/crash-safe-payments/): send made-up payments, crash the worker, and see that the balance is still exact. You can also watch polling and push side by side.
+[Try the live demo](https://akshargoyal.github.io/projects/crash-safe-payments/): send made-up payments, crash the worker, and see that the balance is still exact. You can also watch polling and push side by side.
 
 ## How it works
 
@@ -23,7 +23,7 @@ flowchart LR
 2. RabbitMQ pushes events to the worker, which holds at most 5 unfinished ones at a time.
 3. The worker signs each event and sends it to the receiver. On a `2xx` reply it tells RabbitMQ the event is done.
 
-The receiver included here records payments. It saves each one in a SQLite file, with the event ID as the primary key, so an event that arrives twice is counted once.
+The receiver included here records payments. It saves each one in a SQLite file, with the event ID as the primary key, so an event that arrives twice is counted once. An amount has to be a whole number of cents, from 1 to 100,000,000 ($1 million).
 
 The API and the worker are separate processes, so events are still accepted while the worker is stopped.
 
@@ -43,7 +43,8 @@ The API and the worker are separate processes, so events are still accepted whil
 - Messages put on the queue without an ID are rejected, because receivers couldn't spot repeats. The API always sets one.
 - All events go to one receiver, set in the configuration.
 - The API has no authentication, so it is only meant to run locally. Anyone who can reach it can send an event, and the worker will sign it.
-- Automated tests cover delivery, retries and a worker crash, not the API or a normal shutdown.
+- A `503` from the API can come after RabbitMQ has taken the event. Sending it again then delivers it twice, with two different IDs, so the receiver can't spot the repeat.
+- Automated tests cover the API, delivery, retries and a worker crash, not a normal shutdown.
 
 ## Quickstart
 
@@ -107,7 +108,7 @@ To watch the queue, open `http://localhost:15672` and sign in with your RabbitMQ
 |---|---|
 | `202` | RabbitMQ has the event. The reply holds its `id`. |
 | `422` | The event is malformed, such as a missing `data`. |
-| `503` | RabbitMQ can't take the event right now. Try again later. |
+| `503` | RabbitMQ can't take the event right now, or didn't confirm it within 5 seconds. Try again later. |
 
 ## Settings
 
@@ -160,7 +161,7 @@ Three more things to try:
 - `POST /offline` during a run makes the ledger reply `503` for 5 seconds, once per run. The worker tries each refused payment again 10 seconds later.
 - Adding `broken=true` to the `/runs` address includes a payment the ledger can't accept. It goes to `events.dead`, and the others carry on.
 
-Only one run can go at a time (`409` otherwise), and 10,000 payments are allowed in 24 hours (`429` after that). RabbitMQ keeps the daily count, in a queue called `demo.payments`, so restarting the app doesn't reset it.
+Only one run can go at a time (`409` otherwise). A run that hasn't finished after 5 minutes counts as stuck, and the next one replaces it. Also, 10,000 payments are allowed in 24 hours (`429` after that). RabbitMQ keeps the daily count, in a queue called `demo.payments`, so restarting the app doesn't reset it.
 
 ## Try a graceful shutdown
 

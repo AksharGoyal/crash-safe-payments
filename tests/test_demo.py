@@ -91,6 +91,23 @@ def test_pull_makes_payments_wait_longer_than_push(client):
     assert status["repeats"] == 0
 
 
+def test_stuck_run_makes_way_for_a_new_one(client, monkeypatch):
+    """After the time limit, a new run starts without the old run's payments."""
+    assert client.post("/runs?count=100").status_code == 202
+    demo.app.state.worker.kill()  # unlike /crash, nothing starts another one
+    demo.app.state.worker.wait()
+    saved = client.get("/status").json()["cents"]
+    assert client.post("/runs?count=50").status_code == 409
+
+    monkeypatch.setattr(demo, "RUN_LIMIT", 0)
+    assert client.post("/runs?count=50").status_code == 202
+    wait_until_saved(client, saved + 5_000)
+
+    status = client.get("/status").json()
+    assert status["cents"] == saved + 5_000
+    assert status["push"]["delivered"] == 50  # all from the new run
+
+
 def test_unsigned_request_is_not_counted(client):
     """A request without a valid signature doesn't show up as a repeat."""
     headers = {"webhook-id": "a", "webhook-timestamp": "1", "webhook-signature": "v1,x"}

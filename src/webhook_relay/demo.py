@@ -38,6 +38,7 @@ OFFLINE_SECONDS = 5  # less than the first retry wait, so one retry is enough
 WEB_ORIGIN = "https://akshargoyal.github.io"
 
 COMPARE_SECONDS = 30
+RUN_LIMIT = 5 * 60  # seconds, well above the longest normal run
 
 DAILY_QUEUE = "demo.payments"  # holds one byte for each payment sent today
 PAYMENTS_PER_DAY = 10_000
@@ -95,6 +96,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     app.state.prefetch = 5
     app.state.pause = 0  # seconds added to each delivery
     app.state.sent = 0
+    app.state.started = 0  # when this run started
     app.state.received = 0
     app.state.count = 0  # payments in this run
     app.state.arriving = 0  # payments of this run that aren't on the queue yet
@@ -192,16 +194,26 @@ async def use_daily_payments(count: int) -> None:
 
 
 async def start_run(payments: int) -> None:
-    """Check both limits, then clear away the previous run."""
-    if app.state.sent > count_saved():
+    """Check both limits, then clear away the previous run.
+
+    A run that hasn't finished after RUN_LIMIT seconds is stuck, so give up on it.
+    """
+    unfinished = app.state.sent > count_saved()
+    if unfinished and time.monotonic() - app.state.started < RUN_LIMIT:
         raise HTTPException(HTTPStatus.CONFLICT, "A run is still going.")
-    app.state.sent += payments
+    app.state.sent = count_saved() + payments
+    app.state.started = time.monotonic()
+    app.state.arriving = 0
+    if app.state.trickle is not None:
+        app.state.trickle.cancel()
     try:
         await use_daily_payments(payments)
     except Exception:
         app.state.sent -= payments
         raise
     stop_workers()
+    if unfinished:
+        await clear_queues(app.state.channel)
     app.state.replies = {}
     app.state.published = {}
     app.state.waits = {QUEUE_NAME: [], PULL_QUEUE: []}

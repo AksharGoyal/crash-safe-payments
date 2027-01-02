@@ -1,5 +1,6 @@
 """The API: accepts events over HTTP and puts them on the queue."""
 
+import asyncio
 import os
 import uuid
 from collections.abc import AsyncGenerator
@@ -13,6 +14,8 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from webhook_relay.broker import QUEUE_NAME, declare_queues
+
+PUBLISH_TIMEOUT = 5  # seconds
 
 
 @asynccontextmanager
@@ -48,6 +51,9 @@ async def accept_event(event: Event) -> dict[str, uuid.UUID]:
 
     A 202 means the event is safely queued, not that it has been delivered.
     The receiver gets the same ID in the `webhook-id` header.
+
+    A 503 means RabbitMQ didn't confirm the event in time. It may still have
+    the event, so sending it again can deliver it twice, with different IDs.
     """
     event_id = uuid.uuid4()
     message = aio_pika.Message(
@@ -56,10 +62,11 @@ async def accept_event(event: Event) -> dict[str, uuid.UUID]:
         delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
     )
     try:
-        await app.state.channel.default_exchange.publish(
-            message, routing_key=QUEUE_NAME
-        )
-    except (AMQPError, ChannelInvalidStateError) as exc:
+        async with asyncio.timeout(PUBLISH_TIMEOUT):
+            await app.state.channel.default_exchange.publish(
+                message, routing_key=QUEUE_NAME
+            )
+    except (AMQPError, ChannelInvalidStateError, TimeoutError) as exc:
         raise HTTPException(
             status_code=HTTPStatus.SERVICE_UNAVAILABLE,
             detail="Could not accept the event right now. Please try again later.",

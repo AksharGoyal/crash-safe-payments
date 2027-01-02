@@ -13,10 +13,13 @@ from pydantic import BaseModel, Field
 from webhook_relay.ledger import balance, open_ledger, record_payment
 from webhook_relay.signing import is_valid
 
+MAX_CENTS = 100_000_000  # $1 million
+
 
 class Payment(BaseModel):
     customer: str
-    cents: int = Field(gt=0)
+    # strict refuses true, "1000" and 1000.0 instead of converting them
+    cents: int = Field(gt=0, le=MAX_CENTS, strict=True)
 
 
 class PaymentEvent(BaseModel):
