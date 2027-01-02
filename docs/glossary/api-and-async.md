@@ -146,3 +146,12 @@ How the API answers, and how one process handles several things at once.
 
 - **`asyncio.timeout`** — stops the code inside it, with a `TimeoutError`, if it takes too long. Without one, a worker that never starts would keep the demo busy forever.
   **Seen in:** `trickle` in `demo.py`.
+
+- **A `503` after a time limit** — means "I don't know", not "it failed". RabbitMQ may have taken the event just before the API stopped waiting. Trying again is still right, but it can send the event twice. The API makes a new ID each time, so the receiver can't spot this repeat.
+  **Seen in:** `PUBLISH_TIMEOUT` in `main.py`.
+  **Read more:** [Stripe: Idempotent requests](https://docs.stripe.com/api/idempotent_requests), where the sender picks the ID
+- **Strict mode** — Pydantic normally converts values that look close enough: `true` becomes 1, and `"1000"` becomes 1000. With `strict=True` it refuses them, which is safer for money.
+  **Seen in:** `cents` in `receiver.py`.
+  **Read more:** [Pydantic: Strict mode](https://docs.pydantic.dev/latest/concepts/strict_mode/)
+- **Time limit on a lock** — a run blocks other runs until it finishes. If it can never finish, it would block them forever, so after a while the next run may take over. The limit has to be longer than the slowest normal run.
+  **Seen in:** `RUN_LIMIT` in `demo.py`.

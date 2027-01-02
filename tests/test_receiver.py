@@ -50,3 +50,14 @@ def test_changed_payment_is_refused(client: TestClient) -> None:
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
     assert client.get("/balances/Asha").json() == {"cents": 0}
+
+
+@pytest.mark.parametrize("cents", ["0", "true", '"1000"', "1000.0", "1" + "0" * 20])
+def test_wrong_amount_is_refused(client: TestClient, cents: str) -> None:
+    """A 422 tells the worker to give up, since the amount will never be right."""
+    body = PAYMENT.replace(b"1000", cents.encode())
+
+    response = client.post("/webhook", content=body, headers=signed_headers(body))
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+    assert client.get("/balances/Asha").json() == {"cents": 0}
